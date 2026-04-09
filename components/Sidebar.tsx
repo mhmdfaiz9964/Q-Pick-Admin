@@ -7,6 +7,8 @@ import {
   Car, 
   CarFront, 
   MapPin, 
+  Bell,
+  Settings,
   LogOut 
 } from 'lucide-react';
 import { auth } from '@/lib/firebaseConfig';
@@ -29,6 +31,8 @@ export default function Sidebar() {
     { name: 'Vehicles', icon: Car, path: '/vehicles' },
     { name: 'Vehicle Categories', icon: CarFront, path: '/categories' },
     { name: 'Trips', icon: MapPin, path: '/trips' },
+    { name: 'Notifications', icon: Bell, path: '/notifications' },
+    { name: 'Settings', icon: Settings, path: '/settings' },
   ];
 
   return (
