@@ -77,7 +77,7 @@ export default function DriverDetails() {
               alt="Profile"
             />
             <h1 className="text-2xl font-bold text-slate-900">{driver.personalInfo?.firstName} {driver.personalInfo?.lastName}</h1>
-            <p className="text-blue-600 font-bold text-xs uppercase tracking-widest mt-1">Ref: {id.slice(0, 8)}</p>
+            <p className="text-blue-600 font-bold text-xs uppercase tracking-widest mt-1">Ref: {id ? (id as string).slice(0, 8) : '...'}</p>
             
             <div className={`mt-6 inline-flex px-4 py-1.5 rounded-[5px] text-xs font-bold uppercase ${
               driver.status === 'approved' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
