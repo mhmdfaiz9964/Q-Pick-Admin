@@ -19,6 +19,7 @@ export default function Sidebar() {
   const router = useRouter();
 
   const handleLogout = async () => {
+    sessionStorage.removeItem('qpick_demo_mode');
     await signOut(auth);
     router.push('/login');
   };

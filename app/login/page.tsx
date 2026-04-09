@@ -20,6 +20,7 @@ export default function Login() {
     
     // Demo Account Bypass (Only for demonstration purposes)
     if (email === 'admin@demo.com' && password === 'admin123') {
+      sessionStorage.setItem('qpick_demo_mode', 'true');
       router.push('/');
       setLoading(false);
       return;
