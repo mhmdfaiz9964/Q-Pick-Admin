@@ -18,28 +18,18 @@ export default function Login() {
     setLoading(true);
     setError('');
     
-    // Demo Account Bypass (Only for demonstration purposes)
-    if (email === 'admin@demo.com' && password === 'admin123') {
-      sessionStorage.setItem('qpick_demo_mode', 'true');
-      router.push('/');
-      setLoading(false);
-      return;
-    }
-
     try {
       await signInWithEmailAndPassword(auth, email, password);
       router.push('/');
     } catch (err: any) {
-      setError("Invalid credentials. Please try again.");
+      let msg = "Invalid credentials. Please try again.";
+      if (err.code === 'auth/user-not-found') msg = "No administrator account found with this email.";
+      if (err.code === 'auth/wrong-password') msg = "Incorrect password.";
+      setError(msg);
       console.error(err);
     } finally {
       setLoading(false);
     }
-  };
-
-  const fillDemoCreds = () => {
-    setEmail('admin@demo.com');
-    setPassword('admin123');
   };
 
   return (
@@ -104,14 +94,6 @@ export default function Login() {
               className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-[5px] transition-all shadow-lg shadow-blue-600/10 disabled:opacity-50 mt-2 text-sm"
             >
               {loading ? 'Authenticating...' : 'Sign In'}
-            </button>
-
-            <button 
-              type="button"
-              onClick={fillDemoCreds}
-              className="w-full bg-white/5 hover:bg-white/10 text-slate-300 font-semibold py-2 rounded-[5px] transition-all text-xs border border-white/5"
-            >
-              Use Demo Account
             </button>
           </form>
         </div>

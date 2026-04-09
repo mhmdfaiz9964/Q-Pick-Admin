@@ -4,7 +4,8 @@ import React, { useEffect, useState } from 'react';
 import Sidebar from '@/components/Sidebar';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged } from 'firebase/auth';
-import { auth } from '@/lib/firebaseConfig';
+import { auth, db } from '@/lib/firebaseConfig';
+import { doc, getDoc } from 'firebase/firestore';
 
 export default function DashboardLayout({
   children,
@@ -13,16 +14,27 @@ export default function DashboardLayout({
 }) {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
+  const [authorized, setAuthorized] = useState(false);
 
   useEffect(() => {
-    // Check for demo mode first
-    const isDemo = sessionStorage.getItem('qpick_demo_mode') === 'true';
-    
-    const unsub = onAuthStateChanged(auth, (user) => {
-      if (!user && !isDemo) {
+    const unsub = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
         router.push('/login');
       } else {
-        setLoading(false);
+        // Production Check: Verify if the user actually has admin privileges in Firestore
+        try {
+          const userDoc = await getDoc(doc(db, 'users', user.uid));
+          if (userDoc.exists() && userDoc.data().role === 'admin') {
+            setAuthorized(true);
+            setLoading(false);
+          } else {
+            // Not an admin, sign out and redirect
+            router.push('/login');
+          }
+        } catch (error) {
+          console.error("Auth verification error:", error);
+          router.push('/login');
+        }
       }
     });
 
@@ -33,7 +45,7 @@ export default function DashboardLayout({
     return (
       <div className="h-screen flex flex-col items-center justify-center bg-[#0a0f18] text-white">
         <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-4" />
-        <p className="text-slate-400 font-bold tracking-widest text-xs uppercase animate-pulse">Initializing Dashboard...</p>
+        <p className="text-slate-400 font-bold tracking-widest text-xs uppercase animate-pulse">Verifying Credentials...</p>
       </div>
     );
   }
