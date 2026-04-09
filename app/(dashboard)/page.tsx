@@ -61,12 +61,12 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-6">
         {statCards.map((stat, i) => (
-          <div key={i} className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between hover:shadow-md transition-shadow">
+          <div key={i} className="bg-white p-6 rounded-[5px] shadow-sm border border-slate-100 flex items-center justify-between hover:shadow-md transition-shadow">
             <div>
               <p className="text-slate-500 text-sm font-medium mb-1">{stat.label}</p>
               <h3 className="text-3xl font-bold text-slate-800">{stat.value}</h3>
             </div>
-            <div className={`p-4 rounded-xl ${stat.color}`}>
+            <div className={`p-4 rounded-[5px] ${stat.color}`}>
               <stat.icon size={28} />
             </div>
           </div>
@@ -74,16 +74,16 @@ export default function Dashboard() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-10">
-        <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+        <div className="bg-white p-8 rounded-[5px] shadow-sm border border-slate-100">
           <h2 className="text-xl font-bold text-slate-800 mb-6">Recent Registrations</h2>
-          <div className="flex items-center justify-center h-48 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+          <div className="flex items-center justify-center h-48 bg-slate-50 rounded-[5px] border border-dashed border-slate-200">
              <p className="text-slate-400">List of recent verifications...</p>
           </div>
         </div>
 
-        <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+        <div className="bg-white p-8 rounded-[5px] shadow-sm border border-slate-100">
           <h2 className="text-xl font-bold text-slate-800 mb-6">Trip Activity (7 Days)</h2>
-          <div className="flex items-center justify-center h-48 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+          <div className="flex items-center justify-center h-48 bg-slate-50 rounded-[5px] border border-dashed border-slate-200">
              <p className="text-slate-400">Chart visualization goes here</p>
           </div>
         </div>

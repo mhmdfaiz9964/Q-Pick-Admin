@@ -55,12 +55,12 @@ export default function VehiclesPage() {
             <input 
               type="text"
               placeholder="Search vehicles..."
-              className="pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all w-64 text-sm"
+              className="pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-[5px] outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all w-64 text-sm"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
-          <button className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl font-semibold transition-all flex items-center gap-2 shadow-lg shadow-blue-500/20 active:scale-95">
+          <button className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-[5px] font-semibold transition-all flex items-center gap-2 shadow-lg shadow-blue-500/20 active:scale-95">
             <Plus size={18} /> Add Vehicle
           </button>
         </div>
@@ -70,18 +70,18 @@ export default function VehiclesPage() {
         {loading ? (
           <div className="col-span-full py-20 text-center text-slate-500">Loading vehicles...</div>
         ) : filteredVehicles.length === 0 ? (
-          <div className="col-span-full py-20 text-center bg-white rounded-[2rem] border border-slate-200">
+          <div className="col-span-full py-20 text-center bg-white rounded-[5px] border border-slate-200">
             <Car size={48} className="mx-auto text-slate-200 mb-4" />
             <p className="text-slate-500">No vehicles found in the system</p>
           </div>
         ) : (
           filteredVehicles.map((vehicle) => (
-            <div key={vehicle.id} className="bg-white p-6 rounded-[2rem] border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all group">
+            <div key={vehicle.id} className="bg-white p-6 rounded-[5px] border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all group">
               <div className="flex justify-between items-start mb-4">
-                <div className="bg-blue-50 p-3 rounded-2xl text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                <div className="bg-blue-50 p-3 rounded-[5px] text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors">
                   <Car size={24} />
                 </div>
-                <div className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                <div className={`px-3 py-1 rounded-[5px] text-[10px] font-bold uppercase tracking-wider ${
                   vehicle.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600'
                 }`}>
                   {vehicle.status || 'Active'}

@@ -71,7 +71,7 @@ export default function CustomersList() {
             <input 
               type="text"
               placeholder="Search customers..."
-              className="pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all w-64 text-sm"
+              className="pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-[5px] outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all w-64 text-sm"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -79,17 +79,17 @@ export default function CustomersList() {
         </div>
       </div>
 
-      <div className="bg-white rounded-[2rem] border border-slate-200 shadow-xl shadow-slate-200/40 overflow-hidden">
+      <div className="bg-white rounded-[5px] border border-slate-200 shadow-xl shadow-slate-200/40 overflow-hidden">
         {loading ? (
           <div className="p-20 text-center text-slate-500">
             <div className="flex justify-center mb-4">
-              <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
+              <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-[5px] animate-spin" />
             </div>
             Loading customers...
           </div>
         ) : filteredCustomers.length === 0 ? (
           <div className="p-20 text-center">
-            <div className="bg-slate-100 w-16 h-16 rounded-3xl flex items-center justify-center text-slate-400 mx-auto mb-4">
+            <div className="bg-slate-100 w-16 h-16 rounded-[5px] flex items-center justify-center text-slate-400 mx-auto mb-4">
               <User size={32} />
             </div>
             <h3 className="text-lg font-bold text-slate-800">No Customers Found</h3>
@@ -114,7 +114,7 @@ export default function CustomersList() {
                         <img 
                           src={customer.personalInfo?.profileUrl || 'https://ui-avatars.com/api/?name=' + customer.personalInfo?.firstName + '&background=016dfb&color=fff'} 
                           alt="Profile" 
-                          className="w-12 h-12 rounded-2xl object-cover shadow-sm group-hover:scale-105 transition-transform"
+                          className="w-12 h-12 rounded-[5px] object-cover shadow-sm group-hover:scale-105 transition-transform"
                         />
                         <div>
                           <p className="font-bold text-slate-900">{customer.personalInfo?.firstName} {customer.personalInfo?.lastName}</p>
@@ -135,7 +135,7 @@ export default function CustomersList() {
                       </div>
                     </td>
                     <td className="p-6">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-xl self-start w-fit">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-[5px] self-start w-fit">
                         <Shield size={14} />
                         VERIFIED
                       </div>
@@ -143,7 +143,7 @@ export default function CustomersList() {
                     <td className="p-6 text-right">
                       <Link 
                         href={`/customers/${customer.uid}`}
-                        className="bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-600 p-2 rounded-lg transition-all inline-flex"
+                        className="bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-600 p-2 rounded-[4px] transition-all inline-flex"
                         title="View Customer Profile"
                       >
                         <ExternalLink size={16} />

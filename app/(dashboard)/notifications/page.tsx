@@ -73,7 +73,7 @@ export default function NotificationsPage() {
   return (
     <div className="p-8 max-w-2xl mx-auto">
       <div className="mb-10 text-center">
-        <div className="bg-blue-100 w-16 h-16 rounded-3xl flex items-center justify-center text-blue-600 mx-auto mb-4">
+        <div className="bg-blue-100 w-16 h-16 rounded-[5px] flex items-center justify-center text-blue-600 mx-auto mb-4">
           <Bell size={32} />
         </div>
         <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Push Notifications</h1>
@@ -81,7 +81,7 @@ export default function NotificationsPage() {
       </div>
 
       {!settings?.oneSignalAppId && (
-        <div className="bg-amber-50 border border-amber-200 p-4 rounded-2xl mb-8 flex gap-3 text-amber-800">
+        <div className="bg-amber-50 border border-amber-200 p-4 rounded-[5px] mb-8 flex gap-3 text-amber-800">
           <Info size={20} className="shrink-0" />
           <p className="text-sm font-medium">
             OneSignal is not configured. Go to <a href="/settings" className="underline font-bold">Settings</a> to add your API keys.
@@ -89,7 +89,7 @@ export default function NotificationsPage() {
         </div>
       )}
 
-      <div className="bg-white p-8 rounded-[2.5rem] border border-slate-200 shadow-xl shadow-slate-200/50">
+      <div className="bg-white p-8 rounded-[5px] border border-slate-200 shadow-xl shadow-slate-200/50">
         <div className="space-y-6">
           <div>
             <label className="block text-slate-500 text-xs font-bold uppercase mb-2 ml-1">Send To Target</label>
@@ -102,7 +102,7 @@ export default function NotificationsPage() {
                 <button
                   key={t.id}
                   onClick={() => setTarget(t.id as any)}
-                  className={`flex flex-col items-center gap-2 p-4 rounded-2xl border-2 transition-all ${
+                  className={`flex flex-col items-center gap-2 p-4 rounded-[5px] border-2 transition-all ${
                     target === t.id 
                     ? 'border-blue-600 bg-blue-50 text-blue-700' 
                     : 'border-slate-100 bg-slate-50 text-slate-500 hover:border-slate-200'
@@ -119,7 +119,7 @@ export default function NotificationsPage() {
             <label className="block text-slate-500 text-xs font-bold uppercase mb-2 ml-1">Notification Title</label>
             <input 
               type="text" 
-              className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all font-medium"
+              className="w-full bg-slate-50 border border-slate-200 rounded-[5px] p-4 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all font-medium"
               placeholder="e.g. Special Offer Available!"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -130,7 +130,7 @@ export default function NotificationsPage() {
             <label className="block text-slate-500 text-xs font-bold uppercase mb-2 ml-1">Message Content</label>
             <textarea 
               rows={4}
-              className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all font-medium resize-none"
+              className="w-full bg-slate-50 border border-slate-200 rounded-[5px] p-4 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all font-medium resize-none"
               placeholder="Type your message here..."
               value={message}
               onChange={(e) => setMessage(e.target.value)}
@@ -140,7 +140,7 @@ export default function NotificationsPage() {
           <button 
             onClick={handleSendNotification}
             disabled={sending || !settings?.oneSignalAppId}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-2xl transition-all shadow-lg shadow-blue-500/30 flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98]"
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-[5px] transition-all shadow-lg shadow-blue-500/30 flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98]"
           >
             {sending ? 'Sending Broadcast...' : <><Send size={18} /> Send Notification Now</>}
           </button>

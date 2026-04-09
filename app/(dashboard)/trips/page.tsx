@@ -46,7 +46,7 @@ export default function TripsPage() {
           <p className="text-slate-500 mt-1">Real-time monitoring of all active and completed journeys</p>
         </div>
         <div className="flex gap-4">
-          <div className="bg-blue-50 px-6 py-3 rounded-2xl flex items-center gap-3">
+          <div className="bg-blue-50 px-6 py-3 rounded-[5px] flex items-center gap-3">
              <TrendingUp className="text-blue-600" size={20} />
              <div>
                <p className="text-[10px] font-bold text-blue-400 uppercase tracking-widest leading-none">Total Revenue</p>
@@ -56,12 +56,12 @@ export default function TripsPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-[2rem] border border-slate-200 shadow-xl shadow-slate-200/40 overflow-hidden">
+      <div className="bg-white rounded-[5px] border border-slate-200 shadow-xl shadow-slate-200/40 overflow-hidden">
         {loading ? (
           <div className="p-20 text-center text-slate-500">Loading trip logs...</div>
         ) : trips.length === 0 ? (
           <div className="p-20 text-center">
-            <div className="bg-slate-100 w-16 h-16 rounded-3xl flex items-center justify-center text-slate-400 mx-auto mb-4">
+            <div className="bg-slate-100 w-16 h-16 rounded-[5px] flex items-center justify-center text-slate-400 mx-auto mb-4">
               <Navigation size={32} />
             </div>
             <p className="text-slate-500 font-medium">No trips recorded yet</p>
@@ -83,12 +83,12 @@ export default function TripsPage() {
                     <td className="p-6 max-w-xs">
                       <div className="flex flex-col gap-2">
                         <div className="flex items-center gap-2 text-sm font-bold text-slate-800">
-                          <div className="w-2 h-2 rounded-full bg-green-500" />
+                          <div className="w-2 h-2 rounded-[5px] bg-green-500" />
                           <span className="truncate">{trip.pickupLocation?.address}</span>
                         </div>
                         <div className="w-0.5 h-3 bg-slate-200 ml-0.75" />
                         <div className="flex items-center gap-2 text-sm font-bold text-slate-800">
-                          <div className="w-2 h-2 rounded-full bg-red-500" />
+                          <div className="w-2 h-2 rounded-[5px] bg-red-500" />
                           <span className="truncate">{trip.dropoffLocation?.address}</span>
                         </div>
                       </div>
@@ -115,7 +115,7 @@ export default function TripsPage() {
                       </div>
                     </td>
                     <td className="p-6">
-                      <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-bold uppercase tracking-wider ${
+                      <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[5px] text-[10px] font-bold uppercase tracking-wider ${
                         trip.status === 'completed' ? 'bg-green-100 text-green-700' : 
                         trip.status === 'cancelled' ? 'bg-red-100 text-red-700' : 
                         'bg-blue-100 text-blue-700'

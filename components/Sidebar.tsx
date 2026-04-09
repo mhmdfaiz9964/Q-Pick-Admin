@@ -45,7 +45,7 @@ export default function Sidebar() {
           <Link 
             key={item.name} 
             href={item.path}
-            className="flex items-center gap-4 px-6 py-3 text-slate-300 hover:text-white hover:bg-slate-800 transition-all rounded-r-3xl mr-4"
+            className="flex items-center gap-4 px-6 py-3 text-slate-300 hover:text-white hover:bg-slate-800 transition-all rounded-r-[5px] mr-4"
           >
             <item.icon size={20} />
             <span className="font-medium">{item.name}</span>

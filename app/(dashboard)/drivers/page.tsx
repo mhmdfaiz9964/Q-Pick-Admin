@@ -88,13 +88,13 @@ export default function DriversList() {
             <input 
               type="text"
               placeholder="Search name, email, phone..."
-              className="pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all w-64 text-sm"
+              className="pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-[5px] outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all w-64 text-sm"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
           <select 
-            className="px-4 py-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-sm font-medium text-slate-600"
+            className="px-4 py-2.5 bg-white border border-slate-200 rounded-[5px] outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-sm font-medium text-slate-600"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
@@ -106,17 +106,17 @@ export default function DriversList() {
         </div>
       </div>
 
-      <div className="bg-white rounded-[2rem] border border-slate-200 shadow-xl shadow-slate-200/40 overflow-hidden">
+      <div className="bg-white rounded-[5px] border border-slate-200 shadow-xl shadow-slate-200/40 overflow-hidden">
         {loading ? (
           <div className="p-20 text-center">
             <div className="flex justify-center mb-4">
-              <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
+              <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-[5px] animate-spin" />
             </div>
             <p className="text-slate-500 font-medium tracking-wide">Retrieving fleet data...</p>
           </div>
         ) : filteredDrivers.length === 0 ? (
           <div className="p-20 text-center">
-            <div className="bg-slate-100 w-16 h-16 rounded-3xl flex items-center justify-center text-slate-400 mx-auto mb-4">
+            <div className="bg-slate-100 w-16 h-16 rounded-[5px] flex items-center justify-center text-slate-400 mx-auto mb-4">
               <User size={32} />
             </div>
             <h3 className="text-lg font-bold text-slate-800">No Drivers Found</h3>
@@ -142,9 +142,9 @@ export default function DriversList() {
                           <img 
                             src={driver.personalInfo?.profileUrl || 'https://ui-avatars.com/api/?name=' + driver.personalInfo?.firstName + '&background=009afc&color=fff'} 
                             alt="Profile" 
-                            className="w-12 h-12 rounded-2xl object-cover shadow-sm group-hover:scale-105 transition-transform"
+                            className="w-12 h-12 rounded-[5px] object-cover shadow-sm group-hover:scale-105 transition-transform"
                           />
-                          <div className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white ${
+                          <div className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-[5px] border-2 border-white ${
                             driver.status === 'approved' ? 'bg-green-500' : 'bg-amber-500'
                           }`} />
                         </div>
@@ -167,7 +167,7 @@ export default function DriversList() {
                       </div>
                     </td>
                     <td className="p-6">
-                      <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold ${
+                      <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-[5px] text-xs font-bold ${
                         driver.status === 'approved' ? 'bg-green-100 text-green-700' : 
                         driver.status === 'pending_verification' ? 'bg-amber-100 text-amber-700' : 
                         'bg-red-100 text-red-700'
@@ -183,14 +183,14 @@ export default function DriversList() {
                           <div className="flex gap-2">
                             <button 
                               onClick={() => handleStatusUpdate(driver.uid, 'approved')}
-                              className="bg-green-600 hover:bg-green-700 text-white p-2 rounded-lg transition-all shadow-lg shadow-green-600/20"
+                              className="bg-green-600 hover:bg-green-700 text-white p-2 rounded-[4px] transition-all shadow-lg shadow-green-600/20"
                               title="Approve Driver"
                             >
                               <CheckCircle2 size={16} />
                             </button>
                             <button 
                               onClick={() => handleStatusUpdate(driver.uid, 'rejected')}
-                              className="bg-red-500 hover:bg-red-600 text-white p-2 rounded-lg transition-all shadow-lg shadow-red-500/20"
+                              className="bg-red-500 hover:bg-red-600 text-white p-2 rounded-[4px] transition-all shadow-lg shadow-red-500/20"
                               title="Reject Driver"
                             >
                               <XCircle size={16} />
@@ -199,7 +199,7 @@ export default function DriversList() {
                         )}
                         <Link 
                           href={`/drivers/${driver.uid}`}
-                          className="bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-600 p-2 rounded-lg transition-all"
+                          className="bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-600 p-2 rounded-[4px] transition-all"
                           title="View Details"
                         >
                           <ExternalLink size={16} />
