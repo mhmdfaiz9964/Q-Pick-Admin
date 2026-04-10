@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, onSnapshot, addDoc, deleteDoc, doc, updateDoc, query, orderBy } from 'firebase/firestore';
+import { collection, onSnapshot, addDoc, deleteDoc, doc, getDoc, updateDoc, query, orderBy } from 'firebase/firestore';
 import { Bell, Send, Trash2, Users, UserSquare2, Globe, Check, X } from 'lucide-react';
 
 interface Notification {
