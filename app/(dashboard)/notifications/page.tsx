@@ -36,13 +36,32 @@ export default function NotificationsPage() {
     return () => unsubscribe();
   }, []);
 
+  const [oneSignalConfig, setOneSignalConfig] = useState<{ appId: string; apiKey: string } | null>(null);
+
+  useEffect(() => {
+    const fetchConfig = async () => {
+      const configDoc = await getDoc(doc(db, 'settings', 'app_config'));
+      if (configDoc.exists()) {
+        const data = configDoc.data();
+        setOneSignalConfig({ appId: data.oneSignalAppId, apiKey: data.oneSignalApiKey });
+      }
+    };
+    fetchConfig();
+  }, []);
+
   const handleSend = async () => {
     if (!title || !body) {
       alert('Please fill in title and body');
       return;
     }
+    if (!oneSignalConfig?.appId || !oneSignalConfig?.apiKey) {
+      alert('OneSignal configuration missing in Settings. Please set them first.');
+      return;
+    }
+
     setSending(true);
     try {
+      // 1. Save to Firestore
       await addDoc(collection(db, 'admin_notifications'), {
         title,
         body,
@@ -50,13 +69,37 @@ export default function NotificationsPage() {
         status: 'sent',
         createdAt: new Date().toISOString()
       });
-      // TODO: Integrate OneSignal API call here to actually send push
+
+      // 2. Call OneSignal REST API
+      const response = await fetch('https://onesignal.com/api/v1/notifications', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Authorization': `Basic ${oneSignalConfig.apiKey}`
+        },
+        body: JSON.stringify({
+          app_id: oneSignalConfig.appId,
+          headings: { en: title },
+          contents: { en: body },
+          // Filter by role tag we set in the apps
+          filters: target === 'all' 
+            ? [] 
+            : [{ field: 'tag', key: 'role', relation: '=', value: target.slice(0, -1) }] // 'drivers' -> 'driver', 'customers' -> 'customer'
+        })
+      });
+
+      const result = await response.json();
+      if (result.errors) {
+        throw new Error(result.errors[0]);
+      }
+
       setTitle('');
       setBody('');
       setShowForm(false);
-      alert('Notification queued successfully!');
-    } catch (e) {
-      alert('Failed to send notification');
+      alert('Notification sent successfully!');
+    } catch (e: any) {
+      console.error("Push error:", e);
+      alert('Failed to send notification: ' + e.message);
     } finally {
       setSending(false);
     }

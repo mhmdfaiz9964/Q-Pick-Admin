@@ -9,7 +9,8 @@ import {
   Settings,
   LogOut,
   DollarSign,
-  BarChart3
+  BarChart3,
+  MessageCircle
 } from 'lucide-react';
 import { auth } from '@/lib/firebaseConfig';
 import { signOut } from 'firebase/auth';
@@ -32,6 +33,7 @@ export default function Sidebar() {
     { name: 'Vehicle Types', icon: Car, path: '/vehicles' },
     { name: 'Commission', icon: DollarSign, path: '/commission' },
     { name: 'Trips', icon: MapPin, path: '/trips' },
+    { name: 'Chats', icon: MessageCircle, path: '/chats' },
     { name: 'Earnings', icon: BarChart3, path: '/earnings' },
     { name: 'Notifications', icon: Bell, path: '/notifications' },
     { name: 'Settings', icon: Settings, path: '/settings' },
