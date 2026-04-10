@@ -7,8 +7,10 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { Save, BellRing, Image as ImageIcon, Key, Globe } from 'lucide-react';
 
 export default function SettingsPage() {
-  const [oneSignalAppId, setOneSignalAppId] = useState('');
-  const [oneSignalApiKey, setOneSignalApiKey] = useState('');
+  const [customerOneSignalAppId, setCustomerOneSignalAppId] = useState('');
+  const [customerOneSignalApiKey, setCustomerOneSignalApiKey] = useState('');
+  const [driverOneSignalAppId, setDriverOneSignalAppId] = useState('');
+  const [driverOneSignalApiKey, setDriverOneSignalApiKey] = useState('');
   const [googleMapsKey, setGoogleMapsKey] = useState('');
   const [splashImageUrl, setSplashImageUrl] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,8 +24,10 @@ export default function SettingsPage() {
         const settingsDoc = await getDoc(doc(db, 'settings', 'app_config'));
         if (settingsDoc.exists()) {
           const data = settingsDoc.data();
-          setOneSignalAppId(data.oneSignalAppId || '');
-          setOneSignalApiKey(data.oneSignalApiKey || '');
+          setCustomerOneSignalAppId(data.customerOneSignalAppId || '');
+          setCustomerOneSignalApiKey(data.customerOneSignalApiKey || '');
+          setDriverOneSignalAppId(data.driverOneSignalAppId || '');
+          setDriverOneSignalApiKey(data.driverOneSignalApiKey || '');
           setGoogleMapsKey(data.googleMapsKey || '');
           setSplashImageUrl(data.splashImageUrl || '');
         }
@@ -40,8 +44,10 @@ export default function SettingsPage() {
     setSaving(true);
     try {
       await setDoc(doc(db, 'settings', 'app_config'), {
-        oneSignalAppId,
-        oneSignalApiKey,
+        customerOneSignalAppId,
+        customerOneSignalApiKey,
+        driverOneSignalAppId,
+        driverOneSignalApiKey,
         googleMapsKey,
         splashImageUrl,
         updatedAt: new Date().toISOString()
@@ -94,33 +100,65 @@ export default function SettingsPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        {/* Push Notification Settings */}
+        {/* Customer Push Notification Settings */}
+        <div className="bg-white p-8 rounded-[5px] border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="bg-blue-100 p-2 rounded-[4px] text-blue-600">
+              <BellRing size={20} />
+            </div>
+            <h2 className="text-lg font-bold text-slate-800">Customer OneSignal</h2>
+          </div>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-slate-500 text-xs font-bold uppercase mb-2">App ID</label>
+              <input 
+                type="text" 
+                className="w-full bg-slate-50 border border-slate-200 rounded-[5px] p-3 outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-slate-700"
+                placeholder="Customer OneSignal App ID"
+                value={customerOneSignalAppId}
+                onChange={(e) => setCustomerOneSignalAppId(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="block text-slate-500 text-xs font-bold uppercase mb-2">Restricted API Key</label>
+              <input 
+                type="password" 
+                className="w-full bg-slate-50 border border-slate-200 rounded-[5px] p-3 outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-slate-700"
+                placeholder="Customer API Key"
+                value={customerOneSignalApiKey}
+                onChange={(e) => setCustomerOneSignalApiKey(e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Driver Push Notification Settings */}
         <div className="bg-white p-8 rounded-[5px] border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
           <div className="flex items-center gap-3 mb-6">
             <div className="bg-orange-100 p-2 rounded-[4px] text-orange-600">
               <BellRing size={20} />
             </div>
-            <h2 className="text-lg font-bold text-slate-800">Push Notifications</h2>
+            <h2 className="text-lg font-bold text-slate-800">Driver OneSignal</h2>
           </div>
           <div className="space-y-4">
             <div>
-              <label className="block text-slate-500 text-xs font-bold uppercase mb-2">OneSignal App ID</label>
+              <label className="block text-slate-500 text-xs font-bold uppercase mb-2">App ID</label>
               <input 
                 type="text" 
                 className="w-full bg-slate-50 border border-slate-200 rounded-[5px] p-3 outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-slate-700"
-                placeholder="Enter App ID"
-                value={oneSignalAppId}
-                onChange={(e) => setOneSignalAppId(e.target.value)}
+                placeholder="Driver OneSignal App ID"
+                value={driverOneSignalAppId}
+                onChange={(e) => setDriverOneSignalAppId(e.target.value)}
               />
             </div>
             <div>
-              <label className="block text-slate-500 text-xs font-bold uppercase mb-2">OneSignal Restricted API Key</label>
+              <label className="block text-slate-500 text-xs font-bold uppercase mb-2">Restricted API Key</label>
               <input 
                 type="password" 
                 className="w-full bg-slate-50 border border-slate-200 rounded-[5px] p-3 outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-slate-700"
-                placeholder="Enter API Key"
-                value={oneSignalApiKey}
-                onChange={(e) => setOneSignalApiKey(e.target.value)}
+                placeholder="Driver API Key"
+                value={driverOneSignalApiKey}
+                onChange={(e) => setDriverOneSignalApiKey(e.target.value)}
               />
             </div>
           </div>

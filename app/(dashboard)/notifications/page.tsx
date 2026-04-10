@@ -36,14 +36,24 @@ export default function NotificationsPage() {
     return () => unsubscribe();
   }, []);
 
-  const [oneSignalConfig, setOneSignalConfig] = useState<{ appId: string; apiKey: string } | null>(null);
+  const [oneSignalConfig, setOneSignalConfig] = useState<{
+    customerAppId: string;
+    customerApiKey: string;
+    driverAppId: string;
+    driverApiKey: string;
+  } | null>(null);
 
   useEffect(() => {
     const fetchConfig = async () => {
       const configDoc = await getDoc(doc(db, 'settings', 'app_config'));
       if (configDoc.exists()) {
         const data = configDoc.data();
-        setOneSignalConfig({ appId: data.oneSignalAppId, apiKey: data.oneSignalApiKey });
+        setOneSignalConfig({
+          customerAppId: data.customerOneSignalAppId || '',
+          customerApiKey: data.customerOneSignalApiKey || '',
+          driverAppId: data.driverOneSignalAppId || '',
+          driverApiKey: data.driverOneSignalApiKey || '',
+        });
       }
     };
     fetchConfig();
@@ -54,8 +64,8 @@ export default function NotificationsPage() {
       alert('Please fill in title and body');
       return;
     }
-    if (!oneSignalConfig?.appId || !oneSignalConfig?.apiKey) {
-      alert('OneSignal configuration missing in Settings. Please set them first.');
+    if (!oneSignalConfig) {
+      alert('OneSignal configuration loading...');
       return;
     }
 
@@ -70,35 +80,42 @@ export default function NotificationsPage() {
         createdAt: new Date().toISOString()
       });
 
-      // 2. Call OneSignal REST API
-      const response = await fetch('https://onesignal.com/api/v1/notifications', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'Authorization': `Basic ${oneSignalConfig.apiKey}`
-        },
-        body: JSON.stringify({
-          app_id: oneSignalConfig.appId,
-          headings: { en: title },
-          contents: { en: body },
-          // Filter by role tag we set in the apps
-          filters: target === 'all' 
-            ? [] 
-            : [{ field: 'tag', key: 'role', relation: '=', value: target.slice(0, -1) }] // 'drivers' -> 'driver', 'customers' -> 'customer'
-        })
-      });
+      // 2. Prepare API calls
+      const sendPush = async (appId: string, apiKey: string, filterVal?: string) => {
+        if (!appId || !apiKey) return;
+        const response = await fetch('https://onesignal.com/api/v1/notifications', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Authorization': `Basic ${apiKey}`
+          },
+          body: JSON.stringify({
+            app_id: appId,
+            headings: { en: title },
+            contents: { en: body },
+            filters: filterVal ? [{ field: 'tag', key: 'role', relation: '=', value: filterVal }] : []
+          })
+        });
+        return response.json();
+      };
 
-      const result = await response.json();
-      if (result.errors) {
-        throw new Error(result.errors[0]);
+      // 3. Execute target-specific push
+      if (target === 'all' || target === 'customers') {
+        const res = await sendPush(oneSignalConfig.customerAppId, oneSignalConfig.customerApiKey, target === 'all' ? undefined : 'customer');
+        if (res?.errors) console.error("Customer push error:", res.errors);
+      }
+
+      if (target === 'all' || target === 'drivers') {
+        const res = await sendPush(oneSignalConfig.driverAppId, oneSignalConfig.driverApiKey, target === 'all' ? undefined : 'driver');
+        if (res?.errors) console.error("Driver push error:", res.errors);
       }
 
       setTitle('');
       setBody('');
       setShowForm(false);
-      alert('Notification sent successfully!');
+      alert('Notification(s) dispatched successfully!');
     } catch (e: any) {
-      console.error("Push error:", e);
+      console.error("Push process error:", e);
       alert('Failed to send notification: ' + e.message);
     } finally {
       setSending(false);
