@@ -1,149 +1,194 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { doc, getDoc } from 'firebase/firestore';
-import { Send, Bell, Smartphone, Users as UsersIcon, Info } from 'lucide-react';
+import { collection, onSnapshot, addDoc, deleteDoc, doc, updateDoc, query, orderBy } from 'firebase/firestore';
+import { Bell, Send, Trash2, Users, UserSquare2, Globe, Check, X } from 'lucide-react';
+
+interface Notification {
+  id: string;
+  title: string;
+  body: string;
+  target: 'all' | 'drivers' | 'customers';
+  status: string;
+  createdAt: string;
+}
 
 export default function NotificationsPage() {
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState('');
-  const [message, setMessage] = useState('');
+  const [body, setBody] = useState('');
   const [target, setTarget] = useState<'all' | 'drivers' | 'customers'>('all');
   const [sending, setSending] = useState(false);
-  const [settings, setSettings] = useState<any>(null);
 
   useEffect(() => {
-    const fetchSettings = async () => {
-      const docRef = doc(db, 'settings', 'app_config');
-      const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        setSettings(docSnap.data());
-      }
-    };
-    fetchSettings();
+    const unsubscribe = onSnapshot(
+      query(collection(db, 'admin_notifications'), orderBy('createdAt', 'desc')),
+      (snapshot) => {
+        const data = snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as Notification[];
+        setNotifications(data);
+        setLoading(false);
+      },
+      () => setLoading(false)
+    );
+    return () => unsubscribe();
   }, []);
 
-  const handleSendNotification = async () => {
-    if (!title || !message) {
-      alert('Please fill in both title and message');
+  const handleSend = async () => {
+    if (!title || !body) {
+      alert('Please fill in title and body');
       return;
     }
-
-    if (!settings?.oneSignalAppId || !settings?.oneSignalApiKey) {
-      alert('OneSignal configuration missing! Please set it up in settings first.');
-      return;
-    }
-
     setSending(true);
     try {
-      // In a real app, this would typically be done via a backend or Cloud Function
-      // to keep the API key secure. For this demo, we'll simulate the call or explain.
-      
-      const response = await fetch('https://onesignal.com/api/v1/notifications', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'Authorization': `Basic ${settings.oneSignalApiKey}`
-        },
-        body: JSON.stringify({
-          app_id: settings.oneSignalAppId,
-          headings: { en: title },
-          contents: { en: message },
-          included_segments: target === 'all' ? ['All'] : 
-                            target === 'drivers' ? ['Drivers'] : ['Customers'],
-        })
+      await addDoc(collection(db, 'admin_notifications'), {
+        title,
+        body,
+        target,
+        status: 'sent',
+        createdAt: new Date().toISOString()
       });
-
-      const data = await response.json();
-      if (data.id) {
-        alert('Notification sent successfully!');
-        setTitle('');
-        setMessage('');
-      } else {
-        throw new Error(data.errors?.[0] || 'Failed to send notification');
-      }
-    } catch (error: any) {
-      console.error("Error sending notification:", error);
-      alert(`Error: ${error.message}`);
+      // TODO: Integrate OneSignal API call here to actually send push
+      setTitle('');
+      setBody('');
+      setShowForm(false);
+      alert('Notification queued successfully!');
+    } catch (e) {
+      alert('Failed to send notification');
     } finally {
       setSending(false);
     }
   };
 
+  const handleDelete = async (id: string) => {
+    if (!confirm('Delete this notification?')) return;
+    await deleteDoc(doc(db, 'admin_notifications', id));
+  };
+
+  const targetIcon = (t: string) => {
+    if (t === 'drivers') return <UserSquare2 size={14} />;
+    if (t === 'customers') return <Users size={14} />;
+    return <Globe size={14} />;
+  };
+
+  const targetColor = (t: string) => {
+    if (t === 'drivers') return 'bg-orange-100 text-orange-700';
+    if (t === 'customers') return 'bg-purple-100 text-purple-700';
+    return 'bg-blue-100 text-blue-700';
+  };
+
   return (
-    <div className="p-8 max-w-2xl mx-auto">
-      <div className="mb-10 text-center">
-        <div className="bg-blue-100 w-16 h-16 rounded-[5px] flex items-center justify-center text-blue-600 mx-auto mb-4">
-          <Bell size={32} />
+    <div className="p-8 max-w-5xl mx-auto">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
+        <div>
+          <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Push Notifications</h1>
+          <p className="text-slate-500 mt-1">Send announcements to drivers, customers, or everyone</p>
         </div>
-        <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Push Notifications</h1>
-        <p className="text-slate-500 mt-2">Broadcast real-time alerts to your app users</p>
+        <button
+          onClick={() => setShowForm(!showForm)}
+          className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-[5px] font-semibold transition-all flex items-center gap-2 shadow-lg shadow-blue-500/20 text-sm"
+        >
+          <Send size={16} /> Compose Notification
+        </button>
       </div>
 
-      {!settings?.oneSignalAppId && (
-        <div className="bg-amber-50 border border-amber-200 p-4 rounded-[5px] mb-8 flex gap-3 text-amber-800">
-          <Info size={20} className="shrink-0" />
-          <p className="text-sm font-medium">
-            OneSignal is not configured. Go to <a href="/settings" className="underline font-bold">Settings</a> to add your API keys.
-          </p>
+      {/* Compose Form */}
+      {showForm && (
+        <div className="bg-white p-8 rounded-[5px] border border-slate-200 shadow-sm mb-8">
+          <h2 className="font-bold text-slate-800 mb-6">New Notification</h2>
+          <div className="space-y-5">
+            <div>
+              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Target Audience</label>
+              <div className="flex gap-3">
+                {[
+                  { value: 'all', label: 'All Users', icon: Globe },
+                  { value: 'drivers', label: 'Drivers Only', icon: UserSquare2 },
+                  { value: 'customers', label: 'Customers Only', icon: Users }
+                ].map(t => (
+                  <button
+                    key={t.value}
+                    onClick={() => setTarget(t.value as any)}
+                    className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-[5px] text-sm font-bold transition-all border-2 ${
+                      target === t.value 
+                        ? 'border-blue-600 bg-blue-50 text-blue-600' 
+                        : 'border-slate-100 bg-slate-50 text-slate-400 hover:border-slate-200'
+                    }`}
+                  >
+                    <t.icon size={16} /> {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Title</label>
+              <input
+                type="text"
+                className="w-full bg-slate-50 border border-slate-200 rounded-[5px] p-3 outline-none focus:border-blue-500 text-sm"
+                placeholder="Notification title..."
+                value={title}
+                onChange={e => setTitle(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Message Body</label>
+              <textarea
+                className="w-full bg-slate-50 border border-slate-200 rounded-[5px] p-3 outline-none focus:border-blue-500 text-sm h-28 resize-none"
+                placeholder="Write notification message..."
+                value={body}
+                onChange={e => setBody(e.target.value)}
+              />
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button onClick={() => setShowForm(false)} className="px-5 py-2.5 text-slate-600 hover:bg-slate-100 rounded-[5px] text-sm font-semibold">Cancel</button>
+              <button
+                onClick={handleSend}
+                disabled={sending}
+                className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-[5px] font-semibold flex items-center gap-2 disabled:opacity-50 text-sm"
+              >
+                <Send size={16} /> {sending ? 'Sending...' : 'Send Now'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
-      <div className="bg-white p-8 rounded-[5px] border border-slate-200 shadow-xl shadow-slate-200/50">
-        <div className="space-y-6">
-          <div>
-            <label className="block text-slate-500 text-xs font-bold uppercase mb-2 ml-1">Send To Target</label>
-            <div className="grid grid-cols-3 gap-3">
-              {[
-                { id: 'all', label: 'Everyone', icon: UsersIcon },
-                { id: 'drivers', label: 'Only Drivers', icon: Smartphone },
-                { id: 'customers', label: 'Only Customers', icon: Smartphone }
-              ].map((t) => (
-                <button
-                  key={t.id}
-                  onClick={() => setTarget(t.id as any)}
-                  className={`flex flex-col items-center gap-2 p-4 rounded-[5px] border-2 transition-all ${
-                    target === t.id 
-                    ? 'border-blue-600 bg-blue-50 text-blue-700' 
-                    : 'border-slate-100 bg-slate-50 text-slate-500 hover:border-slate-200'
-                  }`}
-                >
-                  <t.icon size={20} />
-                  <span className="text-xs font-bold uppercase">{t.label}</span>
-                </button>
-              ))}
+      {/* Notification History */}
+      <div className="bg-white rounded-[5px] border border-slate-200 shadow-sm overflow-hidden">
+        <div className="p-6 border-b border-slate-100">
+          <h2 className="font-bold text-slate-800">Notification History</h2>
+        </div>
+        <div className="divide-y divide-slate-50">
+          {loading ? (
+            <div className="p-10 text-center text-slate-400 text-sm">Loading...</div>
+          ) : notifications.length === 0 ? (
+            <div className="p-10 text-center text-slate-400 text-sm flex flex-col items-center gap-2">
+              <Bell size={32} className="text-slate-200" />
+              <p>No notifications sent yet</p>
             </div>
-          </div>
-
-          <div>
-            <label className="block text-slate-500 text-xs font-bold uppercase mb-2 ml-1">Notification Title</label>
-            <input 
-              type="text" 
-              className="w-full bg-slate-50 border border-slate-200 rounded-[5px] p-4 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all font-medium"
-              placeholder="e.g. Special Offer Available!"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label className="block text-slate-500 text-xs font-bold uppercase mb-2 ml-1">Message Content</label>
-            <textarea 
-              rows={4}
-              className="w-full bg-slate-50 border border-slate-200 rounded-[5px] p-4 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all font-medium resize-none"
-              placeholder="Type your message here..."
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-            />
-          </div>
-
-          <button 
-            onClick={handleSendNotification}
-            disabled={sending || !settings?.oneSignalAppId}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-[5px] transition-all shadow-lg shadow-blue-500/30 flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98]"
-          >
-            {sending ? 'Sending Broadcast...' : <><Send size={18} /> Send Notification Now</>}
-          </button>
+          ) : (
+            notifications.map(n => (
+              <div key={n.id} className="p-5 flex items-start gap-4 hover:bg-slate-50 transition-colors">
+                <div className="bg-blue-100 p-2.5 rounded-[5px] text-blue-600 mt-0.5">
+                  <Bell size={16} />
+                </div>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <h3 className="font-bold text-slate-800 text-sm">{n.title}</h3>
+                    <span className={`flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[9px] font-bold uppercase ${targetColor(n.target)}`}>
+                      {targetIcon(n.target)} {n.target}
+                    </span>
+                  </div>
+                  <p className="text-sm text-slate-500">{n.body}</p>
+                  <p className="text-[10px] text-slate-400 mt-2">{new Date(n.createdAt).toLocaleString()}</p>
+                </div>
+                <button onClick={() => handleDelete(n.id)} className="text-slate-300 hover:text-red-500 transition-colors p-1">
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </div>
