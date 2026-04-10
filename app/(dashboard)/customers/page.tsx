@@ -2,158 +2,133 @@
 
 import { useEffect, useState } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, query, where, getDocs } from 'firebase/firestore';
-import { Search, User, Mail, Phone, ExternalLink, Shield } from 'lucide-react';
-import Link from 'next/link';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { Search, User, Mail, Phone, Shield, Calendar, UserCircle } from 'lucide-react';
 
 interface Customer {
   uid: string;
-  personalInfo: {
-    firstName: string;
-    lastName: string;
-    email: string;
-    mobile: string;
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  username?: string;
+  gender?: string;
+  profilePic?: string;
+  loginMethod?: string;
+  createdAt?: string;
+  personalInfo?: {
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    mobile?: string;
     profileUrl?: string;
   };
-  createdAt?: any;
 }
 
 export default function CustomersList() {
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [filteredCustomers, setFilteredCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
-    fetchCustomers();
-  }, []);
-
-  useEffect(() => {
-    if (!searchTerm) {
-      setFilteredCustomers(customers);
-      return;
-    }
-    const lowSearch = searchTerm.toLowerCase();
-    const result = customers.filter(c => 
-      c.personalInfo?.firstName?.toLowerCase().includes(lowSearch) ||
-      c.personalInfo?.lastName?.toLowerCase().includes(lowSearch) ||
-      c.personalInfo?.email?.toLowerCase().includes(lowSearch) ||
-      c.personalInfo?.mobile?.toLowerCase().includes(lowSearch)
-    );
-    setFilteredCustomers(result);
-  }, [searchTerm, customers]);
-
-  const fetchCustomers = async () => {
-    setLoading(true);
-    try {
-      const q = query(collection(db, "users"), where("role", "==", "customer"));
-      const snapshot = await getDocs(q);
+    const q = query(collection(db, "users"), where("role", "==", "customer"));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
       const data = snapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() })) as Customer[];
       setCustomers(data);
-      setFilteredCustomers(data);
-    } catch (error) {
-      console.error("Error fetching customers:", error);
-    } finally {
       setLoading(false);
-    }
-  };
+    }, () => setLoading(false));
+    return () => unsubscribe();
+  }, []);
+
+  // Get display values (handle both old and new data structures)
+  const getName = (c: Customer) => c.fullName || `${c.personalInfo?.firstName || ''} ${c.personalInfo?.lastName || ''}`.trim() || 'Unknown';
+  const getEmail = (c: Customer) => c.email || c.personalInfo?.email || '-';
+  const getPhone = (c: Customer) => c.phone || c.personalInfo?.mobile || '-';
+  const getAvatar = (c: Customer) => c.profilePic || c.personalInfo?.profileUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(getName(c))}&background=007bfa&color=fff&bold=true`;
+
+  const filteredCustomers = customers.filter(c => {
+    if (!searchTerm) return true;
+    const s = searchTerm.toLowerCase();
+    return getName(c).toLowerCase().includes(s) || getEmail(c).toLowerCase().includes(s) || getPhone(c).includes(s);
+  });
 
   return (
     <div className="p-8">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
         <div>
           <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Customer Database</h1>
-          <p className="text-slate-500 mt-1">Monitor and manage registered platform users</p>
+          <p className="text-slate-500 mt-1">{customers.length} registered customers</p>
         </div>
-        <div className="flex gap-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-            <input 
-              type="text"
-              placeholder="Search customers..."
-              className="pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-[5px] outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all w-64 text-sm"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+          <input
+            type="text"
+            placeholder="Search customers..."
+            className="pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-[5px] outline-none focus:border-blue-500 transition-all w-64 text-sm"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
         </div>
       </div>
 
-      <div className="bg-white rounded-[5px] border border-slate-200 shadow-xl shadow-slate-200/40 overflow-hidden">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {loading ? (
-          <div className="p-20 text-center text-slate-500">
-            <div className="flex justify-center mb-4">
-              <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-[5px] animate-spin" />
-            </div>
-            Loading customers...
-          </div>
+          <div className="col-span-full py-20 text-center text-slate-400">Loading customers...</div>
         ) : filteredCustomers.length === 0 ? (
-          <div className="p-20 text-center">
-            <div className="bg-slate-100 w-16 h-16 rounded-[5px] flex items-center justify-center text-slate-400 mx-auto mb-4">
-              <User size={32} />
-            </div>
-            <h3 className="text-lg font-bold text-slate-800">No Customers Found</h3>
-            <p className="text-slate-500">Your search didn't return any results.</p>
+          <div className="col-span-full py-20 text-center bg-white rounded-[5px] border border-slate-200">
+            <User size={48} className="mx-auto text-slate-200 mb-4" />
+            <p className="text-slate-500 font-medium">No customers found</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-50/50 border-b border-slate-100">
-                  <th className="p-6 font-bold text-slate-400 text-xs uppercase tracking-widest">Customer</th>
-                  <th className="p-6 font-bold text-slate-400 text-xs uppercase tracking-widest">Contact Details</th>
-                  <th className="p-6 font-bold text-slate-400 text-xs uppercase tracking-widest">Trust Status</th>
-                  <th className="p-6 font-bold text-slate-400 text-xs uppercase tracking-widest text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-50">
-                {filteredCustomers.map((customer) => (
-                  <tr key={customer.uid} className="hover:bg-blue-50/30 transition-colors group">
-                    <td className="p-6">
-                      <div className="flex items-center gap-4">
-                        <img 
-                          src={customer.personalInfo?.profileUrl || 'https://ui-avatars.com/api/?name=' + customer.personalInfo?.firstName + '&background=016dfb&color=fff'} 
-                          alt="Profile" 
-                          className="w-12 h-12 rounded-[5px] object-cover shadow-sm group-hover:scale-105 transition-transform"
-                        />
-                        <div>
-                          <p className="font-bold text-slate-900">{customer.personalInfo?.firstName} {customer.personalInfo?.lastName}</p>
-                          <p className="text-xs text-slate-400 font-medium">Joined: {customer.createdAt ? new Date(customer.createdAt).toLocaleDateString() : 'Unknown'}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="p-6">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2 text-sm text-slate-600 font-medium">
-                          <Mail size={14} className="text-slate-300" />
-                          {customer.personalInfo?.email}
-                        </div>
-                        <div className="flex items-center gap-2 text-sm text-slate-600 font-medium">
-                          <Phone size={14} className="text-slate-300" />
-                          {customer.personalInfo?.mobile}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="p-6">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-[5px] self-start w-fit">
-                        <Shield size={14} />
-                        VERIFIED
-                      </div>
-                    </td>
-                    <td className="p-6 text-right">
-                      <Link 
-                        href={`/customers/${customer.uid}`}
-                        className="bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-600 p-2 rounded-[4px] transition-all inline-flex"
-                        title="View Customer Profile"
-                      >
-                        <ExternalLink size={16} />
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          filteredCustomers.map((customer) => (
+            <div key={customer.uid} className="bg-white p-6 rounded-[5px] border border-slate-200 shadow-sm hover:shadow-md transition-all group">
+              <div className="flex items-start gap-4 mb-4">
+                <img 
+                  src={getAvatar(customer)} 
+                  alt="Profile" 
+                  className="w-14 h-14 rounded-[5px] object-cover shadow-sm"
+                />
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-bold text-slate-900 text-base truncate">{getName(customer)}</h3>
+                  {customer.username && (
+                    <p className="text-xs text-blue-500 font-bold">@{customer.username}</p>
+                  )}
+                  {customer.gender && (
+                    <span className="inline-block text-[9px] font-bold uppercase bg-slate-100 text-slate-500 px-2 py-0.5 rounded-[3px] mt-1">{customer.gender}</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-2 mb-4">
+                <div className="flex items-center gap-2 text-sm text-slate-600">
+                  <Mail size={14} className="text-slate-300 flex-shrink-0" />
+                  <span className="truncate">{getEmail(customer)}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-slate-600">
+                  <Phone size={14} className="text-slate-300 flex-shrink-0" />
+                  <span>{getPhone(customer)}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-slate-600">
+                  <Calendar size={14} className="text-slate-300 flex-shrink-0" />
+                  <span>{customer.createdAt?.split('T')[0] || 'Unknown'}</span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-3 border-t border-slate-50">
+                <span className={`flex items-center gap-1 px-2.5 py-1 rounded-[3px] text-[9px] font-bold uppercase ${
+                  customer.loginMethod === 'google' ? 'bg-red-50 text-red-600' :
+                  customer.loginMethod === 'apple' ? 'bg-slate-100 text-slate-700' :
+                  'bg-blue-50 text-blue-600'
+                }`}>
+                  {customer.loginMethod === 'google' ? '🔑 Google' : 
+                   customer.loginMethod === 'apple' ? '🍎 Apple' : 
+                   '📧 Email'}
+                </span>
+                <span className="flex items-center gap-1 px-2.5 py-1 rounded-[3px] text-[9px] font-bold uppercase bg-green-50 text-green-600">
+                  <Shield size={10} /> Verified
+                </span>
+              </div>
+            </div>
+          ))
         )}
       </div>
     </div>
