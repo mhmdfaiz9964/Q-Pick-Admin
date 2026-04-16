@@ -70,17 +70,61 @@ export default function DriverDetails() {
     fetchDriver();
   }, [id]);
 
-  const updateStatus = async (status: string) => {
+  const updateStatus = async (status: string, reason?: string) => {
     try {
-      await updateDoc(doc(db, 'users', id), { status });
-      setDriver((prev: any) => ({ ...prev, status }));
+      setLoading(true);
+      // 1. Update Firestore
+      await updateDoc(doc(db, 'users', id), { 
+        status, 
+        rejectionReason: reason || null,
+        updatedAt: new Date().toISOString()
+      });
+      
+      setDriver((prev: any) => ({ ...prev, status, rejectionReason: reason || null }));
+      
+      // 2. Fetch OneSignal Config for Push
+      const configDoc = await getDoc(doc(db, 'settings', 'app_config'));
+      if (configDoc.exists()) {
+        const config = configDoc.data();
+        const appId = config.driverOneSignalAppId;
+        const apiKey = config.driverOneSignalApiKey;
+
+        if (appId && apiKey) {
+          const title = status === 'approved' ? 'Registration Approved!' : 'Registration Update';
+          const body = status === 'approved' 
+            ? 'Congratulations! Your driver account has been approved. You can now start accepting rides.' 
+            : `Your registration was rejected. Reason: ${reason}`;
+
+          await fetch('https://onesignal.com/api/v1/notifications', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Authorization': `Basic ${apiKey}`
+            },
+            body: JSON.stringify({
+              app_id: appId,
+              include_external_user_ids: [id],
+              headings: { en: title },
+              contents: { en: body }
+            })
+          });
+        }
+      }
+
       alert(`Driver status updated to ${status}`);
     } catch (e) {
-      alert("Failed to update status");
+      console.error(e);
+      alert("Failed to update status or send notification");
+    } finally {
+      setLoading(false);
+      setShowRejectModal(false);
     }
   };
 
-  if (loading) return (
+  const [showRejectModal, setShowRejectModal] = useState(false);
+  const [reason, setReason] = useState('');
+
+  if (loading && !driver) return (
     <div className="h-full flex flex-col items-center justify-center p-10">
       <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-4" />
       <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">Loading driver profile...</p>
@@ -94,6 +138,37 @@ export default function DriverDetails() {
 
   return (
     <div className="p-8 max-w-7xl mx-auto">
+      {/* Reject Modal */}
+      {showRejectModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-[5px] w-full max-w-md p-6 shadow-2xl animate-in fade-in zoom-in duration-200">
+            <h3 className="text-lg font-bold text-slate-800 mb-2">Rejection Reason</h3>
+            <p className="text-xs text-slate-400 mb-4 uppercase tracking-wider font-bold">ප්‍රතික්ෂේප කිරීමට හේතුව</p>
+            <textarea 
+              className="w-full bg-slate-50 border border-slate-200 rounded-[5px] p-3 text-sm outline-none focus:border-blue-500 h-32 resize-none"
+              placeholder="Enter reason for rejection (this will be shown to the driver)..."
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+            <div className="flex gap-3 mt-6">
+              <button 
+                onClick={() => setShowRejectModal(false)}
+                className="flex-1 px-4 py-2.5 text-slate-500 font-bold text-xs uppercase hover:bg-slate-50 rounded-[5px] transition-colors"
+              >
+                Cancel
+              </button>
+              <button 
+                disabled={!reason.trim()}
+                onClick={() => updateStatus('rejected', reason)}
+                className="flex-1 bg-red-600 text-white font-bold text-xs uppercase py-2.5 rounded-[5px] hover:bg-red-700 transition-colors disabled:opacity-50"
+              >
+                Confirm Reject
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
         <button 
@@ -104,10 +179,18 @@ export default function DriverDetails() {
           <span className="text-sm font-bold uppercase tracking-widest">Back to Registry</span>
         </button>
         <div className="flex gap-3">
-          <button onClick={() => updateStatus('approved')} className="bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded-[5px] flex items-center gap-2 transition-all text-sm font-bold">
+          <button 
+            disabled={loading}
+            onClick={() => updateStatus('approved')} 
+            className="bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded-[5px] flex items-center gap-2 transition-all text-sm font-bold disabled:opacity-50"
+          >
             <CheckCircle size={16} /> Approve | අනුමත කරන්න
           </button>
-          <button onClick={() => updateStatus('rejected')} className="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-[5px] flex items-center gap-2 transition-all text-sm font-bold">
+          <button 
+            disabled={loading}
+            onClick={() => setShowRejectModal(true)} 
+            className="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-[5px] flex items-center gap-2 transition-all text-sm font-bold disabled:opacity-50"
+          >
             <XCircle size={16} /> Reject | ප්‍රතික්ෂේප
           </button>
         </div>
@@ -305,6 +388,42 @@ export default function DriverDetails() {
               <DocImage label="Driving License" labelSi="රියදුරු බලපත්‍රය" uri={driver.driverDetails?.licenseDoc} />
               <DocImage label="Signature" labelSi="අත්සන" uri={driver.kycDetails?.signatureUri} />
               <DocImage label="Vehicle Photo" labelSi="වාහන ඡායාරූපය" uri={driver.vehicleDetails?.vehiclePhoto} />
+            </div>
+          </div>
+
+          {/* Face Verification */}
+          <div className="bg-white rounded-[5px] border border-slate-200 shadow-sm overflow-hidden">
+            <div className="p-5 border-b border-slate-100 flex items-center gap-2 bg-slate-50/50">
+              <User className="text-blue-600" size={18} />
+              <div>
+                <h2 className="font-bold text-slate-800 text-sm uppercase tracking-wider">Identity Check (360 Video)</h2>
+                <p className="text-[10px] text-slate-400">අනන්‍යතා පරීක්ෂාව</p>
+              </div>
+            </div>
+            <div className="p-5">
+              {driver.faceVerificationUrl ? (
+                <div className="aspect-video bg-slate-900 rounded-[5px] overflow-hidden relative group">
+                  <video 
+                    src={driver.faceVerificationUrl} 
+                    className="w-full h-full object-contain"
+                    controls
+                  />
+                  <div className="absolute top-2 right-2 flex gap-2">
+                    <a 
+                      href={driver.faceVerificationUrl} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="bg-white/10 hover:bg-white/20 backdrop-blur-md p-2 rounded-[3px] text-white transition-all"
+                    >
+                      <Eye size={16} />
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                <div className="py-8 text-center bg-slate-50 rounded-[5px] border border-dashed border-slate-200">
+                  <span className="text-[10px] font-bold uppercase text-slate-400">No Verification Video Uploaded</span>
+                </div>
+              )}
             </div>
           </div>
 
