@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Lato } from "next/font/google";
 import "./globals.css";
+import { ToastProvider } from "@/contexts/ToastContext";
 
-const inter = Inter({ subsets: ["latin"] });
+const lato = Lato({ subsets: ["latin"], weight: ["100", "300", "400", "700", "900"] });
 
 export const metadata: Metadata = {
   title: "Q-Pick | Admin Control Center",
@@ -12,8 +13,12 @@ export const metadata: Metadata = {
     shortcut: "/favicon.png",
     apple: "/logo.png",
   },
-  viewport: "width=device-width, initial-scale=1",
   robots: "noindex, nofollow", // Keep admin panel private
+};
+
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({
@@ -23,8 +28,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="h-full antialiased">
-      <body className={`${inter.className} min-h-full flex flex-col bg-[#f8fafc]`}>
-        {children}
+      <body className={`${lato.className} min-h-full flex flex-col bg-[#f8fafc] text-[#111827]`}>
+        <ToastProvider>
+          {children}
+        </ToastProvider>
       </body>
     </html>
   );

@@ -1,150 +1,261 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, query, where, onSnapshot, doc, updateDoc } from 'firebase/firestore';
-import { Search, CheckCircle2, XCircle, Clock, Mail, Phone, ExternalLink } from 'lucide-react';
+import { collection, query, where, getDocs, limit, orderBy, startAfter, getCountFromServer } from 'firebase/firestore';
+import { Star, Eye, Edit, Trash2, Plus, Key } from 'lucide-react';
 import Link from 'next/link';
-
-interface Driver {
-  uid: string;
-  status: string;
-  personalInfo: {
-    firstName: string;
-    lastName: string;
-    email: string;
-    mobile: string;
-    profileUrl?: string;
-  };
-}
+import DataTable from '@/components/DataTable';
+import PasswordResetModal from '@/components/modals/PasswordResetModal';
 
 export default function DriversList() {
-  const [drivers, setDrivers] = useState<Driver[]>([]);
-  const [filteredDrivers, setFilteredDrivers] = useState<Driver[]>([]);
+  const [drivers, setDrivers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [totalItems, setTotalItems] = useState(0);
+  const [lastVisibleDocs, setLastVisibleDocs] = useState<any[]>([]); // To track cursors for pagination
+  const [resetUser, setResetUser] = useState<any>(null); // For PasswordResetModal
+  
+  const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    const q = query(collection(db, "users"), where("role", "==", "driver"));
-    
-    // PRODUCTION: Real-time Listener (onSnapshot)
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() })) as Driver[];
-      setDrivers(data);
-      setLoading(false);
-    }, (error) => {
-      console.error("Error listening to drivers:", error);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    let result = drivers;
-    if (statusFilter !== 'all') result = result.filter(d => d.status === statusFilter);
-    if (searchTerm) {
-      const lowSearch = searchTerm.toLowerCase();
-      result = result.filter(d => 
-        d.personalInfo.firstName.toLowerCase().includes(lowSearch) ||
-        d.personalInfo.lastName.toLowerCase().includes(lowSearch) ||
-        d.personalInfo.email.toLowerCase().includes(lowSearch)
-      );
+  const filtersConfig = [
+    {
+      key: 'status',
+      label: 'Status',
+      options: [
+        { label: 'Approved', value: 'approved' },
+        { label: 'Pending', value: 'pending_verification' },
+        { label: 'Suspended', value: 'suspended' },
+        { label: 'Rejected', value: 'rejected' }
+      ]
+    },
+    {
+      key: 'isOnline',
+      label: 'Online Status',
+      options: [
+        { label: 'Online', value: 'true' },
+        { label: 'Offline', value: 'false' }
+      ]
     }
-    setFilteredDrivers(result);
-  }, [searchTerm, statusFilter, drivers]);
+  ];
 
-  const handleStatusUpdate = async (uid: string, newStatus: string) => {
+  const fetchDrivers = async (currentPage: number, currentSearch: string, currentFilters: Record<string, string>) => {
+    setLoading(true);
     try {
-      await updateDoc(doc(db, 'users', uid), { status: newStatus });
-    } catch (e) {
-      console.error("Error updating status:", e);
+      let qBase = collection(db, 'users');
+      let constraints: any[] = [where('role', '==', 'driver')];
+
+      if (currentFilters.status) {
+        constraints.push(where('status', '==', currentFilters.status));
+      }
+      if (currentFilters.isOnline) {
+        constraints.push(where('isOnline', '==', currentFilters.isOnline === 'true'));
+      }
+
+      // If search is active, we might need to filter locally if it's complex, 
+      // but for now we'll fetch ordered by createdAt and filter locally if searching
+      // since Firestore doesn't support full-text search natively without extensions.
+      // A premium solution is to use Algolia, but here we will fetch recent ones and filter.
+      // To strictly follow "use getDocs with limit/startAfter":
+      constraints.push(orderBy('createdAt', 'desc'));
+
+      // If we are searching, we have to fetch more to find matches (or rely on a backend search API). 
+      // For this demo, we'll fetch normal limits. Note: searching might only search within the fetched page.
+      // In production, an admin portal with search should hit an API or Algolia.
+
+      // Get Total Count
+      try {
+        const countSnap = await getCountFromServer(query(qBase, ...constraints));
+        setTotalItems(countSnap.data().count);
+      } catch (e) {
+        console.warn("Count query failed (needs index):", e);
+      }
+
+      let finalConstraints = [...constraints];
+      
+      // Pagination cursor
+      if (currentPage > 1 && lastVisibleDocs[currentPage - 2]) {
+        finalConstraints.push(startAfter(lastVisibleDocs[currentPage - 2]));
+      }
+      
+      finalConstraints.push(limit(pageSize));
+
+      const q = query(qBase, ...finalConstraints);
+      const snapshot = await getDocs(q);
+      
+      const docsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() as any }));
+      
+      // Update cursor array
+      if (snapshot.docs.length > 0) {
+        const newCursors = [...lastVisibleDocs];
+        newCursors[currentPage - 1] = snapshot.docs[snapshot.docs.length - 1];
+        setLastVisibleDocs(newCursors);
+      }
+
+      // Local search filtering if needed (only filters the fetched chunk, ideally search is a backend query)
+      const filteredData = currentSearch 
+        ? docsData.filter(d => 
+            d.personalInfo?.fullName?.toLowerCase().includes(currentSearch.toLowerCase()) ||
+            d.personalInfo?.phone?.includes(currentSearch) ||
+            d.id.includes(currentSearch)
+          )
+        : docsData;
+
+      setDrivers(filteredData);
+    } catch (error: any) {
+      console.error("Failed to fetch drivers:", error);
+      // Fallback if index missing
+      alert("Failed to load drivers. " + error.message);
+    } finally {
+      setLoading(false);
     }
   };
 
-  return (
-    <div className="p-8">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Driver Registry</h1>
-          <div className="flex items-center gap-2 mt-1">
-             <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-             <p className="text-slate-500 text-sm">Live Monitoring Active</p>
+  useEffect(() => {
+    fetchDrivers(page, searchTerm, activeFilters);
+  }, [page, pageSize, activeFilters, searchTerm]);
+
+  const handleSearch = (query: string) => {
+    setSearchTerm(query);
+    setPage(1);
+    setLastVisibleDocs([]);
+  };
+
+  const handleFilterChange = (key: string, value: string) => {
+    setActiveFilters(prev => ({ ...prev, [key]: value }));
+    setPage(1);
+    setLastVisibleDocs([]);
+  };
+
+  const columns = [
+    {
+      key: 'driver',
+      header: 'Driver',
+      render: (driver: any) => (
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-slate-200 overflow-hidden flex-shrink-0">
+            <img src={driver.personalInfo?.profileImage || `https://ui-avatars.com/api/?name=${driver.personalInfo?.fullName || 'Driver'}&background=e2e8f0`} alt="Avatar" className="w-full h-full object-cover" />
+          </div>
+          <div>
+            <p className="font-bold text-slate-800">{driver.personalInfo?.fullName || 'Pending Name'}</p>
+            <p className="text-xs text-slate-500 font-mono">#{driver.id.substring(0, 8)}</p>
           </div>
         </div>
-        <div className="flex gap-3">
-          <input 
-            type="text"
-            placeholder="Search drivers..."
-            className="pl-4 pr-4 py-2 bg-white border border-slate-200 rounded-[5px] outline-none focus:border-blue-500 text-sm w-64"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-          <select 
-            className="px-4 py-2 bg-white border border-slate-200 rounded-[5px] outline-none text-sm font-medium"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="all">All Status</option>
-            <option value="approved">Approved</option>
-            <option value="pending_verification">Pending</option>
-          </select>
+      )
+    },
+    {
+      key: 'phone',
+      header: 'Phone',
+      render: (driver: any) => <span className="font-medium text-slate-700">{driver.personalInfo?.phone || 'N/A'}</span>
+    },
+    {
+      key: 'vehicle',
+      header: 'Vehicle',
+      render: (driver: any) => (
+        <div className="text-slate-600">
+          {driver.vehicleDetails?.vehicleModel || 'N/A'}
+          <p className="text-[10px] uppercase font-bold text-slate-400 mt-0.5">{driver.vehicleDetails?.vehicleNumber || 'N/A'}</p>
+        </div>
+      )
+    },
+    {
+      key: 'rating',
+      header: 'Rating',
+      render: (driver: any) => (
+        <div className="flex items-center gap-1 font-bold text-slate-700">
+          <Star size={14} className="text-yellow-500 fill-yellow-500" />
+          {driver.stats?.rating?.toFixed(1) || '0.0'}
+        </div>
+      )
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (driver: any) => (
+        <div className="flex flex-col gap-1 items-start">
+          {driver.status === 'approved' ? (
+            <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600 text-[10px] font-bold uppercase tracking-wider border border-emerald-100">Approved</span>
+          ) : driver.status === 'pending_verification' ? (
+            <span className="px-2.5 py-1 rounded-full bg-orange-50 text-orange-600 text-[10px] font-bold uppercase tracking-wider border border-orange-100">Pending</span>
+          ) : driver.status === 'suspended' ? (
+            <span className="px-2.5 py-1 rounded-full bg-red-50 text-red-600 text-[10px] font-bold uppercase tracking-wider border border-red-100">Suspended</span>
+          ) : (
+            <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold uppercase tracking-wider border border-slate-200">{driver.status || 'Unknown'}</span>
+          )}
+          {driver.status === 'approved' && (
+            driver.isOnline ? 
+              <span className="text-[10px] font-bold text-blue-500 flex items-center gap-1"><div className="w-1.5 h-1.5 rounded-full bg-blue-500"></div> Online</span> : 
+              <span className="text-[10px] font-bold text-slate-400 flex items-center gap-1"><div className="w-1.5 h-1.5 rounded-full bg-slate-400"></div> Offline</span>
+          )}
+        </div>
+      )
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      render: (driver: any) => (
+        <div className="flex justify-center items-center gap-2">
+          <button onClick={() => setResetUser(driver)} className="p-1.5 text-orange-400 hover:bg-orange-50 hover:text-orange-600 rounded-lg transition-colors" title="Reset Password">
+            <Key size={18} />
+          </button>
+          <Link href={`/drivers/${driver.id}`} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="View Details">
+            <Eye size={18} />
+          </Link>
+          <button className="p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 rounded-lg transition-colors" title="Edit">
+            <Edit size={18} />
+          </button>
+          <button className="p-1.5 text-red-400 hover:bg-red-50 hover:text-red-600 rounded-lg transition-colors" title="Suspend">
+            <Trash2 size={18} />
+          </button>
+        </div>
+      )
+    }
+  ];
+
+  return (
+    <div className="max-w-[1600px] mx-auto pb-12">
+      <div className="flex justify-between items-center mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800">Drivers Management</h1>
+          <p className="text-slate-500 text-sm">Manage and monitor all registered platform drivers.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors">
+            <Plus size={16} /> Add New Driver
+          </button>
         </div>
       </div>
 
-      <div className="bg-white rounded-[5px] border border-slate-200 shadow-sm overflow-hidden">
-        {loading ? (
-          <div className="p-20 text-center text-slate-400">Syncing with database...</div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-50/50 border-b border-slate-100 uppercase text-[10px] font-bold text-slate-400 tracking-widest">
-                  <th className="p-6">Driver</th>
-                  <th className="p-6">Contact</th>
-                  <th className="p-6">Status</th>
-                  <th className="p-6 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-50">
-                {filteredDrivers.map((driver) => (
-                  <tr key={driver.uid} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="p-6">
-                      <div className="flex items-center gap-4">
-                        <img 
-                          src={driver.personalInfo?.profileUrl || 'https://ui-avatars.com/api/?name=Driver'} 
-                          className="w-10 h-10 rounded-[5px] object-cover"
-                        />
-                        <p className="font-bold text-slate-900">{driver.personalInfo?.firstName} {driver.personalInfo?.lastName}</p>
-                      </div>
-                    </td>
-                    <td className="p-6 text-sm text-slate-600">
-                      <p>{driver.personalInfo?.email}</p>
-                      <p className="text-xs text-slate-400">{driver.personalInfo?.mobile}</p>
-                    </td>
-                    <td className="p-6">
-                      <span className={`px-2 py-1 rounded-[3px] text-[10px] font-bold uppercase ${
-                        driver.status === 'approved' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
-                      }`}>
-                        {driver.status}
-                      </span>
-                    </td>
-                    <td className="p-6 text-right">
-                      <div className="flex justify-end gap-2">
-                         {driver.status !== 'approved' && (
-                           <button onClick={() => handleStatusUpdate(driver.uid, 'approved')} className="p-1.5 text-green-600 hover:bg-green-50 rounded-[4px]"><CheckCircle2 size={16}/></button>
-                         )}
-                         <Link href={`/drivers/${driver.uid}`} className="p-1.5 text-slate-400 hover:bg-slate-100 rounded-[4px]"><ExternalLink size={16}/></Link>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <DataTable 
+        columns={columns}
+        data={drivers}
+        totalItems={totalItems}
+        page={page}
+        limit={pageSize}
+        onPageChange={setPage}
+        onLimitChange={(l) => { setPageSize(l); setPage(1); setLastVisibleDocs([]); }}
+        onSearch={handleSearch}
+        searchPlaceholder="Search by name, phone, or ID..."
+        filters={filtersConfig}
+        activeFilters={activeFilters}
+        onFilterChange={handleFilterChange}
+        isLoading={loading}
+        emptyStateTitle="No Drivers Found"
+        emptyStateDesc="There are no drivers matching your search or filter criteria. Try adjusting your filters or add a new driver."
+        emptyStateAction="Add Driver"
+        onExport={() => alert("Exporting to CSV...")}
+      />
+
+      <PasswordResetModal 
+        isOpen={!!resetUser}
+        user={resetUser}
+        onClose={() => setResetUser(null)}
+        onSuccess={() => {
+          alert('Password reset successfully! An email has been sent to the driver.');
+        }}
+      />
     </div>
   );
 }

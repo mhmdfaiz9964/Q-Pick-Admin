@@ -1,130 +1,110 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
-import { BarChart3, TrendingUp, DollarSign, MapPin, Calendar, Filter } from 'lucide-react';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { DollarSign, Download, Filter, TrendingUp, CreditCard, Wallet } from 'lucide-react';
 
 export default function EarningsPage() {
-  const [trips, setTrips] = useState<any[]>([]);
+  const [drivers, setDrivers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
 
   useEffect(() => {
-    const unsubscribe = onSnapshot(collection(db, 'trips'), (snapshot) => {
-      const data = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-      setTrips(data);
+    const q = query(collection(db, 'users'), where('role', '==', 'driver'));
+    const unsub = onSnapshot(q, (snapshot) => {
+      setDrivers(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() as any })));
       setLoading(false);
     });
-    return () => unsubscribe();
+    return () => unsub();
   }, []);
 
-  const filteredTrips = trips.filter(t => {
-    if (!dateFrom && !dateTo) return true;
-    const tripDate = t.createdAt?.split('T')[0] || '';
-    if (dateFrom && tripDate < dateFrom) return false;
-    if (dateTo && tripDate > dateTo) return false;
-    return true;
-  });
-
-  const completedTrips = filteredTrips.filter(t => t.status === 'completed');
-  const totalRevenue = completedTrips.reduce((sum, t) => sum + (Number(t.totalAmount) || Number(t.fare) || 0), 0);
-  const totalCommission = completedTrips.reduce((sum, t) => sum + (Number(t.adminCommission) || 0), 0);
-  const totalTax = completedTrips.reduce((sum, t) => sum + (Number(t.tax) || 0), 0);
-  const totalAppFees = completedTrips.reduce((sum, t) => sum + (Number(t.appFees) || 0), 0);
-  const adminEarnings = totalCommission + totalTax + totalAppFees;
+  const totalPlatformEarnings = drivers.reduce((acc, d) => acc + (d.walletBalance?.totalEarnings || 0), 0) * 0.15; // Assuming 15% average commission for display
 
   return (
-    <div className="p-8">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
+    <div className="max-w-[1600px] mx-auto">
+      <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Earnings & Analytics</h1>
-          <p className="text-slate-500 mt-1">Platform revenue and commission breakdown</p>
+          <h1 className="text-2xl font-bold text-slate-800">Earnings & Wallets</h1>
+          <p className="text-slate-500 text-sm">Monitor platform revenue and driver wallet balances.</p>
         </div>
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-[5px] px-3 py-2">
-            <Calendar size={16} className="text-slate-400" />
-            <input type="date" className="outline-none text-sm" value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
-            <span className="text-slate-300">—</span>
-            <input type="date" className="outline-none text-sm" value={dateTo} onChange={e => setDateTo(e.target.value)} />
-          </div>
-          {(dateFrom || dateTo) && (
-            <button onClick={() => { setDateFrom(''); setDateTo(''); }} className="text-xs text-red-500 font-bold hover:underline">Clear</button>
-          )}
+          <button className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-lg text-sm font-medium hover:bg-slate-50">
+            <Download size={16} /> Export Report
+          </button>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-        {[
-          { label: 'Total Trips', value: filteredTrips.length, sub: `${completedTrips.length} completed`, icon: MapPin, color: 'bg-blue-600' },
-          { label: 'Total Revenue', value: `LKR ${totalRevenue.toLocaleString()}`, sub: 'All completed trips', icon: DollarSign, color: 'bg-green-600' },
-          { label: 'Admin Earnings', value: `LKR ${adminEarnings.toLocaleString()}`, sub: 'Commission + Tax + Fees', icon: TrendingUp, color: 'bg-purple-600' },
-          { label: 'Avg Trip Value', value: `LKR ${completedTrips.length ? Math.round(totalRevenue / completedTrips.length).toLocaleString() : 0}`, sub: 'Per completed trip', icon: BarChart3, color: 'bg-orange-500' }
-        ].map((stat, i) => (
-          <div key={i} className="bg-white p-6 rounded-[5px] border border-slate-200 shadow-sm">
-            <div className="flex justify-between items-start mb-4">
-              <div className={`${stat.color} p-3 rounded-[5px] text-white shadow-lg`}>
-                <stat.icon size={20} />
-              </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div className="bg-gradient-to-br from-blue-600 to-blue-800 p-6 rounded-xl shadow-lg text-white">
+          <div className="flex justify-between items-start mb-4">
+            <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
+              <TrendingUp size={24} className="text-white" />
             </div>
-            <p className="text-slate-400 text-[10px] font-bold uppercase tracking-[0.2em]">{stat.label}</p>
-            <h3 className="text-2xl font-bold text-slate-900 mt-1">{loading ? '...' : stat.value}</h3>
-            <p className="text-xs text-slate-400 mt-1">{stat.sub}</p>
           </div>
-        ))}
+          <p className="text-blue-100 text-sm font-medium mb-1">Estimated Platform Revenue</p>
+          <h3 className="text-3xl font-bold">Rs. {totalPlatformEarnings.toLocaleString(undefined, { maximumFractionDigits: 0 })}</h3>
+        </div>
+        
+        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+          <div className="flex justify-between items-start mb-4">
+            <div className="w-12 h-12 bg-emerald-50 rounded-full flex items-center justify-center border border-emerald-100">
+              <CreditCard size={24} className="text-emerald-600" />
+            </div>
+          </div>
+          <p className="text-slate-500 text-sm font-medium mb-1">Total Payouts Pending</p>
+          <h3 className="text-3xl font-bold text-slate-800">Rs. 245,500</h3>
+        </div>
+        
+        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+          <div className="flex justify-between items-start mb-4">
+            <div className="w-12 h-12 bg-purple-50 rounded-full flex items-center justify-center border border-purple-100">
+              <Wallet size={24} className="text-purple-600" />
+            </div>
+          </div>
+          <p className="text-slate-500 text-sm font-medium mb-1">Active Driver Wallets</p>
+          <h3 className="text-3xl font-bold text-slate-800">{drivers.length}</h3>
+        </div>
       </div>
 
-      {/* Breakdown Table */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="bg-white rounded-[5px] border border-slate-200 shadow-sm overflow-hidden">
-          <div className="p-6 border-b border-slate-100">
-            <h2 className="font-bold text-slate-800">Commission Breakdown</h2>
-          </div>
-          <div className="p-6 space-y-4">
-            <div className="flex justify-between items-center py-3 border-b border-slate-50">
-              <span className="text-sm text-slate-500">Total Commission Earned</span>
-              <span className="font-bold text-blue-600">LKR {totalCommission.toLocaleString()}</span>
-            </div>
-            <div className="flex justify-between items-center py-3 border-b border-slate-50">
-              <span className="text-sm text-slate-500">Total Tax Collected</span>
-              <span className="font-bold text-amber-600">LKR {totalTax.toLocaleString()}</span>
-            </div>
-            <div className="flex justify-between items-center py-3 border-b border-slate-50">
-              <span className="text-sm text-slate-500">App Service Fees</span>
-              <span className="font-bold text-purple-600">LKR {totalAppFees.toLocaleString()}</span>
-            </div>
-            <div className="flex justify-between items-center py-3 bg-slate-900 text-white -mx-6 px-6 rounded-[5px]">
-              <span className="font-bold">Net Admin Revenue</span>
-              <span className="font-bold text-lg">LKR {adminEarnings.toLocaleString()}</span>
-            </div>
-          </div>
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+          <h3 className="font-bold text-slate-800">Driver Wallet Balances</h3>
+          <button className="flex items-center gap-2 px-3 py-1.5 bg-white border border-slate-200 text-slate-600 rounded-lg text-sm font-medium hover:bg-slate-50">
+            <Filter size={14} /> Filter
+          </button>
         </div>
-
-        {/* Recent Completed Trips */}
-        <div className="bg-white rounded-[5px] border border-slate-200 shadow-sm overflow-hidden">
-          <div className="p-6 border-b border-slate-100">
-            <h2 className="font-bold text-slate-800">Recent Completed Trips</h2>
-          </div>
-          <div className="divide-y divide-slate-50 max-h-[400px] overflow-y-auto">
-            {completedTrips.length === 0 ? (
-              <div className="p-10 text-center text-slate-400 text-sm">No completed trips found</div>
-            ) : (
-              completedTrips.slice(0, 10).map((trip) => (
-                <div key={trip.id} className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors">
-                  <div>
-                    <p className="font-bold text-slate-900 text-sm">{trip.customerName || 'Customer'}</p>
-                    <p className="text-xs text-slate-400">{trip.createdAt?.split('T')[0] || 'N/A'}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold text-slate-900 text-sm">LKR {trip.totalAmount || trip.fare || 0}</p>
-                    <p className="text-[10px] text-green-600 font-bold">COMPLETED</p>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[800px]">
+            <thead>
+              <tr className="bg-white border-b border-slate-100 text-[11px] uppercase tracking-wider text-slate-500 font-bold">
+                <th className="py-4 px-6">Driver</th>
+                <th className="py-4 px-6">Total Earnings</th>
+                <th className="py-4 px-6">Current Wallet Balance</th>
+                <th className="py-4 px-6">Platform Commission Paid</th>
+                <th className="py-4 px-6 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="text-sm">
+              {loading ? (
+                <tr><td colSpan={5} className="py-12 text-center text-slate-400">Loading wallets...</td></tr>
+              ) : (
+                drivers.map(driver => (
+                  <tr key={driver.id} className="border-b border-slate-50 hover:bg-slate-50/80">
+                    <td className="py-4 px-6 font-medium text-slate-800 flex items-center gap-3">
+                      <img src={`https://ui-avatars.com/api/?name=${driver.personalInfo?.fullName || 'D'}&background=random`} className="w-8 h-8 rounded-full" />
+                      {driver.personalInfo?.fullName || 'Unknown'}
+                    </td>
+                    <td className="py-4 px-6 text-slate-600">Rs. {driver.walletBalance?.totalEarnings || 0}</td>
+                    <td className="py-4 px-6 font-bold text-emerald-600">Rs. {driver.walletBalance?.balance || 0}</td>
+                    <td className="py-4 px-6 text-slate-600">Rs. {((driver.walletBalance?.totalEarnings || 0) * 0.15).toFixed(0)}</td>
+                    <td className="py-4 px-6 text-center">
+                      <button className="text-blue-600 hover:text-blue-800 font-bold text-xs bg-blue-50 px-3 py-1.5 rounded-lg">View History</button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

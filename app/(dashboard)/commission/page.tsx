@@ -59,7 +59,10 @@ export default function CommissionPage() {
 
     // Listen to vehicle types
     const unsubVehicles = onSnapshot(collection(db, 'vehicle_types'), (snapshot) => {
-      setVehicles(snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as VehicleType[]);
+      const activeVehicles = snapshot.docs
+        .map(d => ({ id: d.id, ...d.data() }) as VehicleType)
+        .filter((v: any) => v.status !== 'inactive');
+      setVehicles(activeVehicles);
     });
 
     return () => unsubVehicles();

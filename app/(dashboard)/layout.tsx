@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Sidebar from '@/components/Sidebar';
+import Header from '@/components/Header';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, db } from '@/lib/firebaseConfig';
@@ -51,10 +52,11 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="flex h-screen bg-[#f8fafc] overflow-hidden">
+    <div className="flex h-screen bg-[#F8FAFC] overflow-hidden">
       <Sidebar />
-      <div className="flex-1 ml-64 overflow-y-auto w-full">
-        <main className="min-h-full">
+      <div className="flex-1 ml-64 flex flex-col min-w-0">
+        <Header />
+        <main className="flex-1 overflow-y-auto custom-scrollbar p-6">
           {children}
         </main>
       </div>

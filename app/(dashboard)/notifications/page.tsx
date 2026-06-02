@@ -1,254 +1,139 @@
 "use client";
 
-import { useEffect, useState } from 'react';
-import { db } from '@/lib/firebaseConfig';
-import { collection, onSnapshot, addDoc, deleteDoc, doc, getDoc, updateDoc, query, orderBy } from 'firebase/firestore';
-import { Bell, Send, Trash2, Users, UserSquare2, Globe, Check, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { Send, Bell, Users, Megaphone, Smartphone } from 'lucide-react';
 
-interface Notification {
-  id: string;
-  title: string;
-  body: string;
-  target: 'all' | 'drivers' | 'customers';
-  status: string;
-  createdAt: string;
-}
-
-export default function NotificationsPage() {
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
+export default function PushNotifications() {
   const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
-  const [target, setTarget] = useState<'all' | 'drivers' | 'customers'>('all');
+  const [message, setMessage] = useState('');
+  const [target, setTarget] = useState('all');
   const [sending, setSending] = useState(false);
 
-  useEffect(() => {
-    const unsubscribe = onSnapshot(
-      query(collection(db, 'admin_notifications'), orderBy('createdAt', 'desc')),
-      (snapshot) => {
-        const data = snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as Notification[];
-        setNotifications(data);
-        setLoading(false);
-      },
-      () => setLoading(false)
-    );
-    return () => unsubscribe();
-  }, []);
-
-  const [oneSignalConfig, setOneSignalConfig] = useState<{
-    customerAppId: string;
-    customerApiKey: string;
-    driverAppId: string;
-    driverApiKey: string;
-  } | null>(null);
-
-  useEffect(() => {
-    const fetchConfig = async () => {
-      const configDoc = await getDoc(doc(db, 'settings', 'app_config'));
-      if (configDoc.exists()) {
-        const data = configDoc.data();
-        setOneSignalConfig({
-          customerAppId: data.customerOneSignalAppId || '',
-          customerApiKey: data.customerOneSignalApiKey || '',
-          driverAppId: data.driverOneSignalAppId || '',
-          driverApiKey: data.driverOneSignalApiKey || '',
-        });
-      }
-    };
-    fetchConfig();
-  }, []);
-
-  const handleSend = async () => {
-    if (!title || !body) {
-      alert('Please fill in title and body');
-      return;
-    }
-    if (!oneSignalConfig) {
-      alert('OneSignal configuration loading...');
-      return;
-    }
-
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault();
     setSending(true);
+
     try {
-      // 1. Save to Firestore
-      await addDoc(collection(db, 'admin_notifications'), {
-        title,
-        body,
-        target,
-        status: 'sent',
-        createdAt: new Date().toISOString()
+      const res = await fetch('/api/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, message, target })
       });
 
-      // 2. Prepare API calls
-      const sendPush = async (appId: string, apiKey: string, filterVal?: string) => {
-        if (!appId || !apiKey) return;
-        const response = await fetch('https://onesignal.com/api/v1/notifications', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Authorization': `Basic ${apiKey}`
-          },
-          body: JSON.stringify({
-            app_id: appId,
-            headings: { en: title },
-            contents: { en: body },
-            filters: filterVal ? [{ field: 'tag', key: 'role', relation: '=', value: filterVal }] : []
-          })
-        });
-        return response.json();
-      };
-
-      // 3. Execute target-specific push
-      if (target === 'all' || target === 'customers') {
-        const res = await sendPush(oneSignalConfig.customerAppId, oneSignalConfig.customerApiKey, target === 'all' ? undefined : 'customer');
-        if (res?.errors) console.error("Customer push error:", res.errors);
+      const data = await res.json();
+      if (res.ok) {
+        alert("Notification sent successfully to OneSignal!");
+        setTitle('');
+        setMessage('');
+      } else {
+        alert("Error: " + data.error);
       }
-
-      if (target === 'all' || target === 'drivers') {
-        const res = await sendPush(oneSignalConfig.driverAppId, oneSignalConfig.driverApiKey, target === 'all' ? undefined : 'driver');
-        if (res?.errors) console.error("Driver push error:", res.errors);
-      }
-
-      setTitle('');
-      setBody('');
-      setShowForm(false);
-      alert('Notification(s) dispatched successfully!');
-    } catch (e: any) {
-      console.error("Push process error:", e);
-      alert('Failed to send notification: ' + e.message);
+    } catch (err) {
+      alert("Failed to send notification.");
     } finally {
       setSending(false);
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete this notification?')) return;
-    await deleteDoc(doc(db, 'admin_notifications', id));
-  };
-
-  const targetIcon = (t: string) => {
-    if (t === 'drivers') return <UserSquare2 size={14} />;
-    if (t === 'customers') return <Users size={14} />;
-    return <Globe size={14} />;
-  };
-
-  const targetColor = (t: string) => {
-    if (t === 'drivers') return 'bg-orange-100 text-orange-700';
-    if (t === 'customers') return 'bg-purple-100 text-purple-700';
-    return 'bg-blue-100 text-blue-700';
-  };
-
   return (
-    <div className="p-8 max-w-5xl mx-auto">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Push Notifications</h1>
-          <p className="text-slate-500 mt-1">Send announcements to drivers, customers, or everyone</p>
-        </div>
-        <button
-          onClick={() => setShowForm(!showForm)}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-[5px] font-semibold transition-all flex items-center gap-2 shadow-lg shadow-blue-500/20 text-sm"
-        >
-          <Send size={16} /> Compose Notification
-        </button>
+    <div className="max-w-[1200px] mx-auto">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-slate-800">Push Notifications</h1>
+        <p className="text-slate-500 text-sm">Send real-time alerts and promotional messages to your users.</p>
       </div>
 
-      {/* Compose Form */}
-      {showForm && (
-        <div className="bg-white p-8 rounded-[5px] border border-slate-200 shadow-sm mb-8">
-          <h2 className="font-bold text-slate-800 mb-6">New Notification</h2>
-          <div className="space-y-5">
-            <div>
-              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Target Audience</label>
-              <div className="flex gap-3">
-                {[
-                  { value: 'all', label: 'All Users', icon: Globe },
-                  { value: 'drivers', label: 'Drivers Only', icon: UserSquare2 },
-                  { value: 'customers', label: 'Customers Only', icon: Users }
-                ].map(t => (
-                  <button
-                    key={t.value}
-                    onClick={() => setTarget(t.value as any)}
-                    className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-[5px] text-sm font-bold transition-all border-2 ${
-                      target === t.value 
-                        ? 'border-blue-600 bg-blue-50 text-blue-600' 
-                        : 'border-slate-100 bg-slate-50 text-slate-400 hover:border-slate-200'
-                    }`}
-                  >
-                    <t.icon size={16} /> {t.label}
-                  </button>
-                ))}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+            <h3 className="font-bold text-slate-800 mb-6 flex items-center gap-2"><Megaphone size={18} className="text-blue-600"/> Compose Message</h3>
+            
+            <form onSubmit={handleSend} className="space-y-6">
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-2">Target Audience</label>
+                <div className="grid grid-cols-3 gap-3">
+                  {[
+                    { id: 'all', label: 'All Users', icon: Users },
+                    { id: 'drivers', label: 'Drivers Only', icon: Smartphone },
+                    { id: 'customers', label: 'Customers Only', icon: Smartphone },
+                  ].map(opt => (
+                    <div 
+                      key={opt.id}
+                      onClick={() => setTarget(opt.id)}
+                      className={`cursor-pointer p-4 rounded-xl border-2 text-center transition-all ${
+                        target === opt.id 
+                          ? 'border-blue-600 bg-blue-50 text-blue-700' 
+                          : 'border-slate-200 bg-white text-slate-600 hover:border-blue-200'
+                      }`}
+                    >
+                      <opt.icon size={24} className={`mx-auto mb-2 ${target === opt.id ? 'text-blue-600' : 'text-slate-400'}`} />
+                      <p className="font-bold text-sm">{opt.label}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Title</label>
-              <input
-                type="text"
-                className="w-full bg-slate-50 border border-slate-200 rounded-[5px] p-3 outline-none focus:border-blue-500 text-sm"
-                placeholder="Notification title..."
-                value={title}
-                onChange={e => setTitle(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Message Body</label>
-              <textarea
-                className="w-full bg-slate-50 border border-slate-200 rounded-[5px] p-3 outline-none focus:border-blue-500 text-sm h-28 resize-none"
-                placeholder="Write notification message..."
-                value={body}
-                onChange={e => setBody(e.target.value)}
-              />
-            </div>
-            <div className="flex gap-3 justify-end">
-              <button onClick={() => setShowForm(false)} className="px-5 py-2.5 text-slate-600 hover:bg-slate-100 rounded-[5px] text-sm font-semibold">Cancel</button>
-              <button
-                onClick={handleSend}
-                disabled={sending}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-[5px] font-semibold flex items-center gap-2 disabled:opacity-50 text-sm"
+
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-2">Notification Title</label>
+                <input 
+                  type="text" 
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g., Weekend Promo! 20% Off" 
+                  className="w-full border border-slate-200 rounded-lg p-3 text-sm focus:border-blue-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-2">Message Body</label>
+                <textarea 
+                  required
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  rows={4} 
+                  placeholder="Type your message here..." 
+                  className="w-full border border-slate-200 rounded-lg p-3 text-sm focus:border-blue-500 outline-none resize-none"
+                ></textarea>
+              </div>
+
+              <button 
+                type="submit" 
+                disabled={sending || !title || !message}
+                className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl flex items-center gap-2 transition-all disabled:opacity-50"
               >
-                <Send size={16} /> {sending ? 'Sending...' : 'Send Now'}
+                {sending ? 'Sending...' : <><Send size={18} /> Send via OneSignal</>}
               </button>
-            </div>
+            </form>
           </div>
         </div>
-      )}
 
-      {/* Notification History */}
-      <div className="bg-white rounded-[5px] border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-6 border-b border-slate-100">
-          <h2 className="font-bold text-slate-800">Notification History</h2>
-        </div>
-        <div className="divide-y divide-slate-50">
-          {loading ? (
-            <div className="p-10 text-center text-slate-400 text-sm">Loading...</div>
-          ) : notifications.length === 0 ? (
-            <div className="p-10 text-center text-slate-400 text-sm flex flex-col items-center gap-2">
-              <Bell size={32} className="text-slate-200" />
-              <p>No notifications sent yet</p>
+        {/* Live Preview */}
+        <div className="lg:col-span-1">
+          <div className="bg-slate-100 rounded-3xl border-[8px] border-slate-800 shadow-2xl h-[600px] overflow-hidden relative flex flex-col">
+            <div className="bg-slate-900 h-6 w-full absolute top-0 z-10 flex justify-center">
+              <div className="w-1/3 h-4 bg-black rounded-b-xl"></div>
             </div>
-          ) : (
-            notifications.map(n => (
-              <div key={n.id} className="p-5 flex items-start gap-4 hover:bg-slate-50 transition-colors">
-                <div className="bg-blue-100 p-2.5 rounded-[5px] text-blue-600 mt-0.5">
-                  <Bell size={16} />
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <h3 className="font-bold text-slate-800 text-sm">{n.title}</h3>
-                    <span className={`flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[9px] font-bold uppercase ${targetColor(n.target)}`}>
-                      {targetIcon(n.target)} {n.target}
-                    </span>
+            
+            <div className="flex-1 bg-cover bg-center pt-16 px-4" style={{ backgroundImage: "url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2564&auto=format&fit=crop')" }}>
+              {/* Notification Banner */}
+              {(title || message) ? (
+                <div className="bg-white/90 backdrop-blur-md p-4 rounded-2xl shadow-lg border border-white/50 animate-in slide-in-from-top-4 duration-300">
+                  <div className="flex items-center gap-2 mb-2">
+                    <div className="w-5 h-5 bg-blue-600 rounded flex items-center justify-center text-white text-[10px] font-bold">Q</div>
+                    <span className="text-xs font-medium text-slate-500">Q-Pick</span>
+                    <span className="text-[10px] text-slate-400 ml-auto">now</span>
                   </div>
-                  <p className="text-sm text-slate-500">{n.body}</p>
-                  <p className="text-[10px] text-slate-400 mt-2">{new Date(n.createdAt).toLocaleString()}</p>
+                  <h4 className="font-bold text-slate-800 text-sm leading-tight">{title || 'Notification Title'}</h4>
+                  <p className="text-slate-600 text-xs mt-1 leading-snug line-clamp-2">{message || 'Your message will appear here.'}</p>
                 </div>
-                <button onClick={() => handleDelete(n.id)} className="text-slate-300 hover:text-red-500 transition-colors p-1">
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            ))
-          )}
+              ) : (
+                <div className="flex flex-col items-center justify-center h-full text-white/50 pb-20">
+                  <Bell size={32} className="mb-2" />
+                  <p className="text-sm font-medium">Live Preview</p>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>
