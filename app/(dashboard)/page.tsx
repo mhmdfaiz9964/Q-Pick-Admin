@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { db } from '@/lib/firebaseConfig';
 import { collection, query, onSnapshot, orderBy, limit } from 'firebase/firestore';
 import KPICards from '@/components/dashboard/KPICards';
-import DashboardCharts from '@/components/dashboard/DashboardCharts';
 import LiveMapOverview from '@/components/dashboard/LiveMapOverview';
 import RecentTripsTable from '@/components/dashboard/RecentTripsTable';
 

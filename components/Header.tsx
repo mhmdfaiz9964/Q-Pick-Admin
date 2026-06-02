@@ -1,5 +1,6 @@
 import React from 'react';
-import { Search, Bell, Settings, Maximize } from 'lucide-react';
+import { Search, Bell, Maximize } from 'lucide-react';
+import ProfileDropdown from './ProfileDropdown';
 
 export default function Header() {
   return (
@@ -34,16 +35,8 @@ export default function Header() {
           </button>
         </div>
 
-        {/* Profile */}
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center overflow-hidden border border-slate-200 shadow-sm">
-            <img src="https://i.pravatar.cc/150?img=11" alt="Admin" className="w-full h-full object-cover" />
-          </div>
-          <div className="hidden sm:block">
-            <p className="text-sm font-bold text-slate-800 leading-tight">Admin User</p>
-            <p className="text-[11px] text-slate-500">Super Admin</p>
-          </div>
-        </div>
+        {/* Profile Dropdown */}
+        <ProfileDropdown />
       </div>
     </header>
   );
