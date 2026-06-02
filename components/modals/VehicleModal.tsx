@@ -90,9 +90,13 @@ export default function VehicleModal({ isOpen, onClose, vehicle, onSuccess }: Ve
       await uploadBytes(fileRef, file);
       const url = await getDownloadURL(fileRef);
       setFormData(prev => ({ ...prev, [fieldName]: url }));
-    } catch (error) {
+    } catch (error: any) {
       console.error(`Error uploading ${fieldName}:`, error);
-      alert('Failed to upload file. Please try again.');
+      if (error?.code === 'storage/quota-exceeded') {
+        alert('Firebase Storage quota exceeded. You can host the image elsewhere and paste the direct URL above instead of uploading.');
+      } else {
+        alert('Failed to upload file. Please try again.');
+      }
     } finally {
       setUploadingState(false);
     }

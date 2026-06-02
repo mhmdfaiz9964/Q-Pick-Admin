@@ -20,11 +20,6 @@ export default function DispatchCenter() {
 
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '';
 
-  const { isLoaded } = useJsApiLoader({
-    id: 'google-map-script',
-    googleMapsApiKey: apiKey
-  });
-
   useEffect(() => {
     // Listen for unassigned trips
     const qTrips = query(collection(db, 'trips'), where('status', '==', 'searching'));
