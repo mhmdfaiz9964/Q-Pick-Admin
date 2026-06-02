@@ -6,7 +6,7 @@ import { db } from '@/lib/firebaseConfig';
 import { collection, getDocs, query, limit, orderBy } from 'firebase/firestore';
 
 export default function LogsPage() {
-  const [data, setData] = useState([]);
+  const [data, setData] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
