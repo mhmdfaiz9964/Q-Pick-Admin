@@ -1,6 +1,7 @@
 import React from 'react';
 import { Search, Bell, Maximize } from 'lucide-react';
 import ProfileDropdown from './ProfileDropdown';
+import AdminNotificationBell from './AdminNotificationBell';
 
 export default function Header() {
   return (
@@ -26,10 +27,7 @@ export default function Header() {
         </div>
 
         <div className="flex items-center gap-3 border-r border-slate-200 pr-6">
-          <button className="relative w-9 h-9 flex items-center justify-center rounded-full hover:bg-slate-100 text-slate-500 transition-colors">
-            <Bell size={20} />
-            <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 border-2 border-white rounded-full"></span>
-          </button>
+          <AdminNotificationBell />
           <button className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-slate-100 text-slate-500 transition-colors">
             <Maximize size={18} />
           </button>

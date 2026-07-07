@@ -1,11 +1,15 @@
 import React from 'react';
 import { Car, Calendar, IdCard, CheckCircle, XCircle, Clock } from 'lucide-react';
+import DocumentActionButtons from './DocumentActionButtons';
 
 export default function DriverLicenseTab({ driver, onApproveDoc, onRejectDoc }: any) {
   const getValue = (paths: any[]) => paths.find(v => v !== undefined && v !== null && v !== '') || null;
 
   const licenseInfo = driver.driverDetails || {};
-  const licenseDoc = driver.kycDetails?.license || { url: licenseInfo.licenseDoc || licenseInfo.licenseDocUrl };
+  const licenseDoc = {
+    ...(driver.kycDetails?.license || {}),
+    url: driver.kycDetails?.license?.url || driver.kycDetails?.license?.imageUrl || licenseInfo.licenseDoc || licenseInfo.licenseDocUrl || driver.licenseFront || driver.licenseFrontUrl
+  };
   
   const licenseExpiry = getValue([driver.driverDetails?.licenseExpiry, driver.licenseExpiry, licenseInfo.expiryDate]);
   const drivingExp = getValue([driver.driverDetails?.drivingExp, driver.drivingExp, driver.drivingExperience, licenseInfo.drvExperience]);
@@ -61,21 +65,12 @@ export default function DriverLicenseTab({ driver, onApproveDoc, onRejectDoc }: 
           )}
         </div>
 
-        <div className="p-4 border-t border-slate-200 bg-white flex gap-2">
-           <a href={docData.url} target="_blank" rel="noreferrer" className="flex-1 py-2 bg-slate-100 text-slate-700 text-center font-semibold text-sm rounded-lg hover:bg-slate-200 transition">
-             View Full
-           </a>
-           {status !== 'approved' && (
-             <button onClick={() => onApproveDoc(docKey)} className="flex-1 py-2 bg-emerald-50 text-emerald-700 text-center font-semibold text-sm rounded-lg hover:bg-emerald-100 border border-emerald-200 transition">
-               Approve
-             </button>
-           )}
-           {status !== 'rejected' && (
-             <button onClick={() => onRejectDoc(docKey)} className="flex-1 py-2 bg-red-50 text-red-700 text-center font-semibold text-sm rounded-lg hover:bg-red-100 border border-red-200 transition">
-               Reject
-             </button>
-           )}
-        </div>
+        <DocumentActionButtons
+           status={status}
+           onView={() => window.open(docData.url, '_blank')}
+           onApprove={() => onApproveDoc(docKey, 'approved')}
+           onReject={() => onRejectDoc(docKey, 'rejected')}
+        />
       </div>
     );
   };

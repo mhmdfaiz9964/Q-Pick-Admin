@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { User, MapPin, Phone, Mail, Car, ShieldAlert, BadgeCheck, CheckCircle, Activity, Star, CreditCard, Copy, Check, Bell, KeyRound, Ban, IdCard, TrendingUp, Shield, FileWarning } from 'lucide-react';
 
-export default function OverviewTab({ driver, trips, onApprove, onReject, onSuspend, onResetPassword, onNotify, onLiveLocation }: any) {
+export default function OverviewTab({ driver, trips, onApprove, onReject, onSuspend, onResetPassword, onNotify, onLiveLocation, missingItems = [], isReadyToApprove = false, setActiveTab }: any) {
   const [copied, setCopied] = useState(false);
 
   const getValue = (paths: any[]) => paths.find(v => v !== undefined && v !== null && v !== '') || 'Not provided';
@@ -83,7 +83,15 @@ export default function OverviewTab({ driver, trips, onApprove, onReject, onSusp
       <div className="bg-white p-6 rounded-[24px] shadow-sm border border-[#E5E7EB] w-full">
         <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">Quick Actions</h3>
         <div className="flex flex-wrap items-center gap-3">
-          <button onClick={onApprove} className="px-5 py-3 bg-emerald-600 text-white text-sm font-bold rounded-xl hover:bg-emerald-700 hover:-translate-y-0.5 transition-all flex items-center gap-2 shadow-sm">
+          <button 
+            onClick={onApprove} 
+            disabled={!isReadyToApprove}
+            className={`px-5 py-3 text-white text-sm font-bold rounded-xl flex items-center gap-2 shadow-sm transition-all ${
+              isReadyToApprove 
+                ? 'bg-emerald-600 hover:bg-emerald-700 hover:-translate-y-0.5' 
+                : 'bg-emerald-300 cursor-not-allowed opacity-70'
+            }`}
+          >
             <CheckCircle size={18} /> Approve
           </button>
           <button onClick={onReject} className="px-5 py-3 bg-white text-red-600 text-sm font-bold rounded-xl hover:bg-red-50 hover:-translate-y-0.5 transition-all border border-red-200 flex items-center gap-2 shadow-sm">
@@ -107,6 +115,27 @@ export default function OverviewTab({ driver, trips, onApprove, onReject, onSusp
       {/* 2-Column Grid Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">
         
+        {/* Pre-Approval Check Block */}
+        {!isReadyToApprove && missingItems?.length > 0 && (
+          <div className="bg-orange-50 border border-orange-200 rounded-[24px] p-6 w-full lg:col-span-2 shadow-sm">
+            <div className="flex items-start gap-4">
+              <ShieldAlert size={28} className="text-orange-600 shrink-0" />
+              <div className="flex-1">
+                <h3 className="text-lg font-bold text-orange-800">Cannot Approve Driver</h3>
+                <p className="text-orange-700 text-sm mt-1 mb-4">The following items must be completed or approved before this driver can be approved:</p>
+                <ul className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-orange-800 font-medium">
+                  {missingItems.map((item: string, i: number) => (
+                    <li key={i} className="flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-orange-600 shrink-0"></span>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* 1. Profile Card */}
         <div className="bg-white rounded-[24px] shadow-sm border border-[#E5E7EB] w-full p-7 lg:col-span-2">
           <div className="flex flex-col md:flex-row items-start md:items-center gap-6">

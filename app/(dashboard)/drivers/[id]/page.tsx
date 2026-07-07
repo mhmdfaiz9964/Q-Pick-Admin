@@ -1,13 +1,15 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { db } from '@/lib/firebaseConfig';
+import { db, auth } from '@/lib/firebaseConfig';
 import { doc, onSnapshot, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/contexts/ToastContext';
 import { AnimatePresence, motion } from 'framer-motion';
+import { validateDriverReadiness } from '@/lib/driverValidation';
+import { useAuth } from '../../../../contexts/AuthContext'; // assuming we need adminId
 
 // Import Tabs
 import OverviewTab from './components/OverviewTab';
@@ -28,6 +30,7 @@ export default function DriverDetails() {
   const { id } = useParams() as { id: string };
   const router = useRouter();
   const { success, error: toastError, info } = useToast();
+  const { user: adminUser } = useAuth(); // getting admin user for API calls
   
   const [driver, setDriver] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -42,6 +45,13 @@ export default function DriverDetails() {
 
   const [showSuspendModal, setShowSuspendModal] = useState(false);
   const [suspendReason, setSuspendReason] = useState('');
+
+  // Approval/Rejection Loading State
+  const [isUpdatingDoc, setIsUpdatingDoc] = useState(false);
+
+  // Approval Modal
+  const [approveConfirmOpen, setApproveConfirmOpen] = useState(false);
+  const [selectedDocKey, setSelectedDocKey] = useState<string | null>(null);
 
   const TABS = [
     'Overview', 'Personal Details', 'Address & NIC', 'Veteran Details', 
@@ -96,63 +106,36 @@ export default function DriverDetails() {
   };
 
   // --- APPROVAL LOGIC ---
-  const checkRequiredDocuments = () => {
-    if (!driver) return false;
-    
-    // Required: NIC Front, NIC Back, Driving License, Signature
-    const docs = [
-      driver.kycDetails?.nicFront?.status || driver.kycDetails?.nicFrontStatus,
-      driver.kycDetails?.nicBack?.status || driver.kycDetails?.nicBackStatus,
-      driver.kycDetails?.license?.status || driver.kycDetails?.licenseStatus,
-      driver.kycDetails?.signature?.status || driver.kycDetails?.signatureStatus || 'approved' // signature might not have status in old db
-    ];
-
-    // If any required doc is not 'approved'
-    const missingOrPending = docs.some(s => s !== 'approved');
-    return !missingOrPending; // Return true if ALL are approved
-  };
-
-  const isReadyToApprove = checkRequiredDocuments();
+  const { ready: isReadyToApprove, missing: missingItems } = driver ? validateDriverReadiness(driver) : { ready: false, missing: [] };
 
   const handleApproveDriver = async () => {
     if (!isReadyToApprove) {
-      toastError('Cannot Approve', 'Required documents (NIC, License, Signature) are missing or not approved.');
+      toastError('Cannot Approve', 'Please resolve all missing items before approving.');
       return;
     }
-    await updateAccountStatus('approved');
-  };
-
-  const updateAccountStatus = async (status: 'approved' | 'rejected') => {
     try {
-      await updateDoc(doc(db, 'users', id), { 
-        status,
-        rejectionReason: status === 'rejected' ? rejectReason : null,
-        updatedAt: serverTimestamp()
-      });
-      
-      success('Success', `Driver account marked as ${status}`);
-      setShowRejectModal(false);
-      setRejectReason('');
-
-      // Create log
-      await fetch('/api/emails/send', {
+      const res = await fetch('/api/drivers/approve', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: driver.personalInfo?.email || driver.email,
-          subject: status === 'approved' ? 'Your Q-Pick Account is Approved' : 'Your Q-Pick Application Update',
-          template: status === 'approved' ? 'driver_approved' : 'driver_rejected',
-          data: { name: driver.personalInfo?.fullName || driver.fullName, reason: rejectReason }
+        body: JSON.stringify({ 
+          driverId: id, 
+          adminId: adminUser?.uid || auth.currentUser?.uid, 
+          adminName: adminUser?.displayName || auth.currentUser?.displayName || 'Admin' 
         })
-      }).catch(console.error);
-
+      });
+      const data = await res.json();
+      if (res.ok) {
+        success('Success', 'Driver account approved successfully');
+      } else {
+        toastError('Approval Failed', data.error || 'Failed to approve driver');
+      }
     } catch (error) {
-      console.error(error);
-      toastError('Error', 'Failed to update status');
+      toastError('Error', 'Network error while approving driver');
     }
   };
 
   const handleSuspend = async () => {
+    // ... logic remains
     if (!suspendReason) {
       toastError('Required', 'Please provide a suspension reason.');
       return;
@@ -171,24 +154,54 @@ export default function DriverDetails() {
     }
   };
 
-  const updateDocumentStatus = async (docKey: string, status: 'approved' | 'rejected') => {
-    if (status === 'rejected') {
+  const updateDocumentStatus = async (docKey: string, status: 'approved' | 'rejected', reason?: string) => {
+    if (status === 'rejected' && !reason) {
       setRejectTarget(docKey);
       setShowRejectModal(true);
       return;
     }
+    if (isUpdatingDoc) return;
+    setIsUpdatingDoc(true);
     try {
-      await updateDoc(doc(db, 'users', id), {
-        [`kycDetails.${docKey}.status`]: 'approved',
-        [`kycDetails.${docKey}.rejectionReason`]: null,
-        // Support legacy schema fallback
-        [`kycDetails.${docKey}Status`]: 'approved',
-        [`kycDetails.${docKey}RejectedReason`]: null
+      const res = await fetch('/api/drivers/update-doc-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          driverId: id, 
+          adminId: adminUser?.uid || auth.currentUser?.uid, 
+          docKey, 
+          status,
+          reason: reason || ''
+        })
       });
-      success('Approved', 'Document approved successfully.');
+      const data = await res.json();
+      if (res.ok) {
+        success('Success', `Document ${status} successfully.`);
+        if (data.driverStatusAutoReverted) {
+          info('Status Reverted', 'Driver status was automatically reverted to Pending Verification.');
+        }
+        if (status === 'approved') setApproveConfirmOpen(false);
+        if (status === 'rejected') setShowRejectModal(false);
+        setSelectedDocKey(null);
+        setRejectReason('');
+      } else {
+        toastError('Error', data.error || 'Failed to update document.');
+      }
     } catch(e) {
       toastError('Error', 'Failed to update document.');
+    } finally {
+      setIsUpdatingDoc(false);
     }
+  };
+
+  const openApproveConfirm = (docKey: string) => {
+    setSelectedDocKey(docKey);
+    setApproveConfirmOpen(true);
+  };
+
+  const confirmApprove = async () => {
+    if (!selectedDocKey) return;
+    await updateDocumentStatus(selectedDocKey, 'approved');
   };
 
   const submitRejection = async () => {
@@ -196,23 +209,35 @@ export default function DriverDetails() {
       toastError('Required', 'Please enter a rejection reason.');
       return;
     }
-    if (rejectTarget === 'account') {
-      await updateAccountStatus('rejected');
-    } else {
-      try {
-        await updateDoc(doc(db, 'users', id), {
-          [`kycDetails.${rejectTarget}.status`]: 'rejected',
-          [`kycDetails.${rejectTarget}.rejectionReason`]: rejectReason,
-          // Support legacy schema fallback
-          [`kycDetails.${rejectTarget}Status`]: 'rejected',
-          [`kycDetails.${rejectTarget}RejectedReason`]: rejectReason
+    if (isUpdatingDoc) return;
+    
+    try {
+      if (rejectTarget === 'account') {
+        setIsUpdatingDoc(true);
+        const res = await fetch('/api/drivers/reject', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            driverId: id, 
+            adminId: adminUser?.uid || auth.currentUser?.uid, 
+            reason: rejectReason 
+          })
         });
-        success('Rejected', 'Document marked as rejected.');
-        setShowRejectModal(false);
-        setRejectReason('');
-      } catch(e) {
-        toastError('Error', 'Failed to reject document');
+        if (res.ok) {
+          success('Rejected', 'Driver account rejected.');
+          setShowRejectModal(false);
+          setRejectReason('');
+        } else {
+          toastError('Error', 'Failed to reject driver account.');
+        }
+        setIsUpdatingDoc(false);
+      } else {
+        // Calls updateDocumentStatus which sets isUpdatingDoc
+        await updateDocumentStatus(rejectTarget, 'rejected', rejectReason);
       }
+    } catch(e) {
+      toastError('Error', 'Network error while rejecting');
+      setIsUpdatingDoc(false);
     }
   };
 
@@ -277,15 +302,15 @@ export default function DriverDetails() {
             transition={{ duration: 0.2 }}
             className="h-full"
           >
-            {activeTab === 'Overview' && <OverviewTab driver={driver} trips={driverTrips} onApprove={handleApproveDriver} onReject={() => { setRejectTarget('account'); setShowRejectModal(true); }} onSuspend={() => setShowSuspendModal(true)} />}
+            {activeTab === 'Overview' && <OverviewTab driver={driver} trips={driverTrips} onApprove={handleApproveDriver} onReject={() => { setRejectTarget('account'); setShowRejectModal(true); }} onSuspend={() => setShowSuspendModal(true)} missingItems={missingItems} isReadyToApprove={isReadyToApprove} setActiveTab={setActiveTab} />}
             {activeTab === 'Personal Details' && <PersonalDetailsTab driver={driver} />}
-            {activeTab === 'Address & NIC' && <AddressNicTab driver={driver} onApproveDoc={updateDocumentStatus} onRejectDoc={updateDocumentStatus} />}
+            {activeTab === 'Address & NIC' && <AddressNicTab driver={driver} onApproveDoc={openApproveConfirm} onRejectDoc={updateDocumentStatus} />}
             {activeTab === 'Veteran Details' && <VeteranDetailsTab driver={driver} />}
-            {activeTab === 'Driver License' && <DriverLicenseTab driver={driver} onApproveDoc={updateDocumentStatus} onRejectDoc={updateDocumentStatus} />}
-            {activeTab === 'Vehicle Details' && <VehicleDetailsTab driver={driver} onApproveDoc={updateDocumentStatus} onRejectDoc={updateDocumentStatus} />}
+            {activeTab === 'Driver License' && <DriverLicenseTab driver={driver} onApproveDoc={openApproveConfirm} onRejectDoc={updateDocumentStatus} />}
+            {activeTab === 'Vehicle Details' && <VehicleDetailsTab driver={driver} onApproveDoc={openApproveConfirm} onRejectDoc={updateDocumentStatus} />}
             {activeTab === 'Bank Details' && <BankDetailsTab driver={driver} />}
             {activeTab === 'Emergency & Declaration' && <EmergencyTab driver={driver} />}
-            {activeTab === 'Documents' && <DocumentsTab driver={driver} onApproveDoc={updateDocumentStatus} onRejectDoc={updateDocumentStatus} />}
+            {activeTab === 'Documents' && <DocumentsTab driver={driver} onApproveDoc={openApproveConfirm} onRejectDoc={updateDocumentStatus} />}
             {activeTab === 'Trips' && <TripsTab trips={driverTrips} loading={loadingTrips} />}
             {activeTab === 'Wallet' && <WalletTab driver={driver} />}
             {activeTab === 'Ratings' && <RatingsTab driver={driver} />}
@@ -308,13 +333,31 @@ export default function DriverDetails() {
               <textarea
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
-                className="w-full border border-slate-200 rounded-xl p-4 min-h-[120px] focus:ring-2 focus:ring-red-500 focus:border-red-500 transition-shadow outline-none"
+                disabled={isUpdatingDoc}
+                className="w-full border border-slate-200 rounded-xl p-4 min-h-[120px] focus:ring-2 focus:ring-red-500 focus:border-red-500 transition-shadow outline-none disabled:opacity-50 disabled:bg-slate-50"
                 placeholder="E.g., The provided NIC photo is blurred. Please retake the photo in good lighting."
               ></textarea>
             </div>
             <div className="p-4 bg-slate-50 border-t border-slate-100 flex gap-3 justify-end">
-              <button onClick={() => setShowRejectModal(false)} className="px-5 py-2.5 text-slate-600 font-bold hover:bg-slate-200 rounded-xl transition">Cancel</button>
-              <button onClick={submitRejection} className="px-5 py-2.5 bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 transition shadow-sm">Submit Rejection</button>
+              <button 
+                onClick={() => !isUpdatingDoc && setShowRejectModal(false)} 
+                disabled={isUpdatingDoc}
+                className="px-5 py-2.5 text-slate-600 font-bold hover:bg-slate-200 rounded-xl transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={submitRejection} 
+                disabled={isUpdatingDoc}
+                className="px-5 py-2.5 bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 transition shadow-sm disabled:opacity-70 flex items-center gap-2"
+              >
+                {isUpdatingDoc ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    Rejecting...
+                  </>
+                ) : 'Submit Rejection'}
+              </button>
             </div>
           </div>
         </div>
@@ -338,6 +381,42 @@ export default function DriverDetails() {
             <div className="p-4 bg-slate-50 border-t border-slate-100 flex gap-3 justify-end">
               <button onClick={() => setShowSuspendModal(false)} className="px-5 py-2.5 text-slate-600 font-bold hover:bg-slate-200 rounded-xl transition">Cancel</button>
               <button onClick={handleSuspend} className="px-5 py-2.5 bg-orange-600 text-white font-bold rounded-xl hover:bg-orange-700 transition shadow-sm">Suspend Account</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Approval Confirmation Modal */}
+      {approveConfirmOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl w-full max-w-sm shadow-xl overflow-hidden">
+            <div className="p-6 border-b border-slate-100 text-center">
+              <div className="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                <CheckCircle size={32} className="text-emerald-600" />
+              </div>
+              <h3 className="text-xl font-bold text-slate-800">Approve Document?</h3>
+              <p className="text-slate-500 text-sm mt-2">Are you sure you want to approve this document? This action will mark the document as approved.</p>
+            </div>
+            <div className="p-4 bg-slate-50 flex gap-3 justify-center">
+              <button 
+                onClick={() => !isUpdatingDoc && setApproveConfirmOpen(false)} 
+                disabled={isUpdatingDoc}
+                className="px-5 py-2.5 flex-1 text-slate-600 font-bold hover:bg-slate-200 rounded-xl transition border border-transparent disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={confirmApprove} 
+                disabled={isUpdatingDoc}
+                className="px-5 py-2.5 flex-1 bg-emerald-600 text-white font-bold rounded-xl hover:bg-emerald-700 transition shadow-sm disabled:opacity-70 flex justify-center items-center gap-2"
+              >
+                {isUpdatingDoc ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    Approving...
+                  </>
+                ) : 'Yes, Approve'}
+              </button>
             </div>
           </div>
         </div>

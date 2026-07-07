@@ -3,14 +3,19 @@
 import React, { useEffect, useState } from 'react';
 import { db } from '@/lib/firebaseConfig';
 import { collection, query, where, getDocs, limit, orderBy, startAfter, getCountFromServer } from 'firebase/firestore';
-import { Star, Eye, Edit, Trash2, Plus, Key } from 'lucide-react';
+import { Star, Eye, Edit, Trash2, Plus, Key, MessageCircle, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import DataTable from '@/components/DataTable';
 import PasswordResetModal from '@/components/modals/PasswordResetModal';
+import { useAuth } from '../../../contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
 
 export default function DriversList() {
+  const { user } = useAuth();
+  const { success, error, info } = useToast();
   const [drivers, setDrivers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [auditing, setAuditing] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -129,6 +134,30 @@ export default function DriversList() {
     setLastVisibleDocs([]);
   };
 
+  const handleAudit = async () => {
+    if (!window.confirm("Run a comprehensive data audit on all drivers? This will update completion statuses.")) return;
+    setAuditing(true);
+    info('Audit Started', 'Auditing all drivers in the background...');
+    try {
+      const res = await fetch('/api/drivers/audit-all', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminId: user?.uid, adminName: user?.displayName })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        success('Audit Complete', `Scanned ${data.totalDrivers} drivers. Found ${data.incompleteCount} incomplete profiles.`);
+        fetchDrivers(page, searchTerm, activeFilters); // refresh list
+      } else {
+        error('Audit Failed', data.error || 'Unknown error');
+      }
+    } catch (err) {
+      error('Error', 'Network error during audit');
+    } finally {
+      setAuditing(false);
+    }
+  };
+
   const columns = [
     {
       key: 'driver',
@@ -147,8 +176,17 @@ export default function DriversList() {
     },
     {
       key: 'phone',
-      header: 'Phone',
-      render: (driver: any) => <span className="font-medium text-slate-700">{driver.personalInfo?.phone || 'N/A'}</span>
+      header: 'Contact',
+      render: (driver: any) => (
+        <div className="flex flex-col gap-1">
+          <span className="font-medium text-slate-700">{driver.personalInfo?.phone || driver.personalInfo?.mobile || 'N/A'}</span>
+          {(driver.personalInfo?.whatsapp || driver.whatsapp) && (
+            <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 bg-emerald-50 w-max px-1.5 py-0.5 rounded">
+              <MessageCircle size={10} /> {driver.personalInfo?.whatsapp || driver.whatsapp}
+            </span>
+          )}
+        </div>
+      )
     },
     {
       key: 'vehicle',
@@ -222,6 +260,13 @@ export default function DriversList() {
           <p className="text-slate-500 text-sm">Manage and monitor all registered platform drivers.</p>
         </div>
         <div className="flex items-center gap-3">
+          <button 
+            onClick={handleAudit} 
+            disabled={auditing}
+            className="flex items-center gap-2 px-4 py-2 bg-slate-100 text-slate-700 rounded-lg text-sm font-bold hover:bg-slate-200 transition-colors border border-slate-200 disabled:opacity-50"
+          >
+            <ShieldAlert size={16} /> {auditing ? 'Auditing...' : 'Run Data Audit'}
+          </button>
           <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors">
             <Plus size={16} /> Add New Driver
           </button>

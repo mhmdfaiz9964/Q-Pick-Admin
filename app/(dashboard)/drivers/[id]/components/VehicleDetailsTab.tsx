@@ -1,5 +1,6 @@
 import React from 'react';
 import { Truck, Tag, Settings, Calendar, Palette, UserCheck, Shield, CheckCircle, XCircle, Clock, FileWarning, Image as ImageIcon } from 'lucide-react';
+import DocumentActionButtons from './DocumentActionButtons';
 
 export default function VehicleDetailsTab({ driver, onApproveDoc, onRejectDoc }: any) {
   const vehicleInfo = driver.vehicleDetails || {};
@@ -18,9 +19,18 @@ export default function VehicleDetailsTab({ driver, onApproveDoc, onRejectDoc }:
   const revenueLicenseStatus = getValue([vehicleInfo.revenueLicenseStatus, vehicleInfo.revenueLicenseNumber]);
 
   // Documents
-  const insuranceDoc = driver.kycDetails?.insurance || { url: vehicleInfo.insuranceDoc?.url || vehicleInfo.insuranceDocUrl || vehicleInfo.insuranceDoc };
-  const revenueDoc = driver.kycDetails?.revenueLicense || { url: vehicleInfo.revenueLicensePhoto?.url || vehicleInfo.revenueLicensePhotoUrl || vehicleInfo.revenueLicensePhoto };
-  const vehiclePhoto = driver.kycDetails?.vehiclePhoto || { url: vehicleInfo.vehiclePhoto };
+  const insuranceDoc = {
+    ...(driver.kycDetails?.insurance || {}),
+    url: driver.kycDetails?.insurance?.url || driver.kycDetails?.insurance?.imageUrl || vehicleInfo.insuranceDoc?.url || vehicleInfo.insuranceDocUrl || vehicleInfo.insuranceDoc
+  };
+  const revenueDoc = {
+    ...(driver.kycDetails?.revenueLicense || {}),
+    url: driver.kycDetails?.revenueLicense?.url || driver.kycDetails?.revenueLicense?.imageUrl || vehicleInfo.revenueLicensePhoto?.url || vehicleInfo.revenueLicensePhotoUrl || vehicleInfo.revenueLicensePhoto
+  };
+  const vehiclePhoto = {
+    ...(driver.kycDetails?.vehiclePhoto || {}),
+    url: driver.kycDetails?.vehiclePhoto?.url || driver.kycDetails?.vehiclePhoto?.imageUrl || vehicleInfo.vehiclePhoto || vehicleInfo.vehiclePhotoUrl
+  };
 
   const Field = ({ icon: Icon, labelEN, labelSI, value }: any) => (
     <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-start gap-4">
@@ -54,7 +64,7 @@ export default function VehicleDetailsTab({ driver, onApproveDoc, onRejectDoc }:
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
         <div className="bg-slate-50 p-4 border-b border-slate-200 flex justify-between items-center">
           <h3 className="font-bold text-slate-800 flex items-center gap-2 text-sm truncate pr-2">
-            <ImageIcon size={16} className="text-[#2563EB] shrink-0" /> <span className="truncate">{title}</span>
+            <ImageIcon size={16} className="text-[#2563EB]" /> <span className="truncate">{title}</span>
           </h3>
           {status === 'approved' && <span className="shrink-0 flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-1 rounded-full"><CheckCircle size={10}/> Approved</span>}
           {status === 'rejected' && <span className="shrink-0 flex items-center gap-1 text-[10px] font-bold text-red-700 bg-red-100 px-2 py-1 rounded-full"><XCircle size={10}/> Rejected</span>}
@@ -72,21 +82,12 @@ export default function VehicleDetailsTab({ driver, onApproveDoc, onRejectDoc }:
           )}
         </div>
 
-        <div className="p-3 border-t border-slate-200 bg-white flex gap-2">
-           <a href={docData.url} target="_blank" rel="noreferrer" className="flex-1 py-1.5 bg-slate-100 text-slate-700 text-center font-semibold text-xs rounded-lg hover:bg-slate-200 transition">
-             View
-           </a>
-           {status !== 'approved' && (
-             <button onClick={() => onApproveDoc(docKey)} className="flex-1 py-1.5 bg-emerald-50 text-emerald-700 text-center font-semibold text-xs rounded-lg hover:bg-emerald-100 border border-emerald-200 transition">
-               Approve
-             </button>
-           )}
-           {status !== 'rejected' && (
-             <button onClick={() => onRejectDoc(docKey)} className="flex-1 py-1.5 bg-red-50 text-red-700 text-center font-semibold text-xs rounded-lg hover:bg-red-100 border border-red-200 transition">
-               Reject
-             </button>
-           )}
-        </div>
+        <DocumentActionButtons
+          status={status}
+          onView={() => window.open(docData.url, '_blank')}
+          onApprove={() => onApproveDoc(docKey, 'approved')}
+          onReject={() => onRejectDoc(docKey, 'rejected')}
+        />
       </div>
     );
   };

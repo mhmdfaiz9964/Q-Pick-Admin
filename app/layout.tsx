@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Lato } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/contexts/ToastContext";
+import { AuthProvider } from "@/contexts/AuthContext";
 
 const lato = Lato({ subsets: ["latin"], weight: ["100", "300", "400", "700", "900"] });
 
@@ -29,9 +30,11 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full antialiased">
       <body className={`${lato.className} min-h-full flex flex-col bg-[#f8fafc] text-[#111827]`}>
-        <ToastProvider>
-          {children}
-        </ToastProvider>
+        <AuthProvider>
+          <ToastProvider>
+            {children}
+          </ToastProvider>
+        </AuthProvider>
       </body>
     </html>
   );

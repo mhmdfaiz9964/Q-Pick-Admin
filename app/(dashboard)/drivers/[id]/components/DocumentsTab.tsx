@@ -1,9 +1,29 @@
-import React from 'react';
-import { Image as ImageIcon, IdCard, Car, Shield, CheckCircle, XCircle, Clock, FileText, PenLine } from 'lucide-react';
-import Image from 'next/image';
-
-export default function DocumentsTab({ driver, onApproveDoc, onRejectDoc }: any) {
+import React, { useState, useEffect } from 'react';
+import { Image as ImageIcon, IdCard, Car, Shield, CheckCircle, XCircle, Clock, FileText, PenLine, History } from 'lucide-react';
+import { db } from '@/lib/firebaseConfig';
+import { collection, query, orderBy, getDocs } from 'firebase/firestore';
+import DocumentActionButtons from './DocumentActionButtons';
   
+export default function DocumentsTab({ driver, onApproveDoc, onRejectDoc }: any) {
+  const [historyLogs, setHistoryLogs] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!driver?.id) return;
+    const fetchHistory = async () => {
+      try {
+        const q = query(
+          collection(db, 'users', driver.id, 'document_history'),
+          orderBy('changedAt', 'desc')
+        );
+        const snap = await getDocs(q);
+        setHistoryLogs(snap.docs.map(d => d.data()));
+      } catch (err) {
+        console.error('Failed to fetch document history:', err);
+      }
+    };
+    fetchHistory();
+  }, [driver?.id]);
+
   // Consolidate documents from fallbacks
   const documents = [
     {
@@ -11,55 +31,56 @@ export default function DocumentsTab({ driver, onApproveDoc, onRejectDoc }: any)
       title: 'NIC Front',
       titleSI: 'ජාතික හැඳුනුම්පත (ඉදිරිපස)',
       icon: IdCard,
-      data: driver.kycDetails?.nicFront || { url: driver.personalInfo?.nicFrontUrl || driver.nicFront || driver.nicFrontUrl }
+      data: { ...(driver.kycDetails?.nicFront || {}), url: driver.kycDetails?.nicFront?.url || driver.kycDetails?.nicFront?.imageUrl || driver.personalInfo?.nicFrontUrl || driver.nicFront || driver.nicFrontUrl }
     },
     {
       key: 'nicBack',
       title: 'NIC Back',
       titleSI: 'ජාතික හැඳුනුම්පත (පිටුපස)',
       icon: IdCard,
-      data: driver.kycDetails?.nicBack || { url: driver.personalInfo?.nicBackUrl || driver.nicBack || driver.nicBackUrl }
+      data: { ...(driver.kycDetails?.nicBack || {}), url: driver.kycDetails?.nicBack?.url || driver.kycDetails?.nicBack?.imageUrl || driver.personalInfo?.nicBackUrl || driver.nicBack || driver.nicBackUrl }
     },
     {
       key: 'license',
       title: 'Driving License',
       titleSI: 'රියදුරු බලපත්රය',
       icon: Car,
-      data: driver.kycDetails?.license || { url: driver.driverDetails?.licenseDoc?.url || driver.driverDetails?.licenseDocUrl || driver.driverDetails?.licenseDoc }
+      data: { ...(driver.kycDetails?.license || {}), url: driver.kycDetails?.license?.url || driver.kycDetails?.license?.imageUrl || driver.driverDetails?.licenseDoc?.url || driver.driverDetails?.licenseDocUrl || driver.driverDetails?.licenseDoc || driver.licenseFront || driver.licenseFrontUrl }
     },
     {
       key: 'insurance',
       title: 'Insurance Document',
       titleSI: 'රක්ෂණ ලියවිල්ල',
       icon: Shield,
-      data: driver.kycDetails?.insurance || { url: driver.vehicleDetails?.insuranceDoc?.url || driver.vehicleDetails?.insuranceDocUrl || driver.vehicleDetails?.insuranceDoc }
+      data: { ...(driver.kycDetails?.insurance || {}), url: driver.kycDetails?.insurance?.url || driver.kycDetails?.insurance?.imageUrl || driver.vehicleDetails?.insuranceDoc?.url || driver.vehicleDetails?.insuranceDocUrl || driver.vehicleDetails?.insuranceDoc || driver.vehicleInsurance || driver.vehicleInsuranceUrl }
     },
     {
       key: 'revenueLicense',
       title: 'Revenue License',
       titleSI: 'ආදායම් බලපත්රය',
       icon: FileText,
-      data: driver.kycDetails?.revenueLicense || { url: driver.vehicleDetails?.revenueLicensePhoto?.url || driver.vehicleDetails?.revenueLicensePhotoUrl || driver.vehicleDetails?.revenueLicensePhoto }
+      data: { ...(driver.kycDetails?.revenueLicense || {}), url: driver.kycDetails?.revenueLicense?.url || driver.kycDetails?.revenueLicense?.imageUrl || driver.vehicleDetails?.revenueLicensePhoto?.url || driver.vehicleDetails?.revenueLicensePhotoUrl || driver.vehicleDetails?.revenueLicensePhoto || driver.revenueLicense || driver.revenueLicenseUrl }
     },
     {
       key: 'vehiclePhoto',
       title: 'Vehicle Photo',
       titleSI: 'වාහනයේ ඡායාරූපය',
       icon: ImageIcon,
-      data: driver.kycDetails?.vehiclePhoto || { url: driver.vehicleDetails?.vehiclePhoto }
+      data: { ...(driver.kycDetails?.vehiclePhoto || {}), url: driver.kycDetails?.vehiclePhoto?.url || driver.kycDetails?.vehiclePhoto?.imageUrl || driver.vehicleDetails?.vehiclePhoto || driver.vehicleDetails?.vehiclePhotoUrl || driver.vehiclePhoto || driver.vehiclePhotoUrl }
     },
     {
       key: 'signature',
       title: 'Signature',
       titleSI: 'අත්සන',
       icon: PenLine,
-      data: driver.kycDetails?.signature || { url: driver.signatureUri || driver.declaration?.signatureUri }
+      data: { ...(driver.kycDetails?.signature || {}), url: driver.kycDetails?.signature?.url || driver.kycDetails?.signature?.imageUrl || driver.signatureUri || driver.declaration?.signatureUri }
     }
   ];
 
   const DocumentCard = ({ doc }: any) => {
     const docData = doc.data;
     const Icon = doc.icon;
+    const docHistory = historyLogs.filter(h => h.docKey === doc.key);
     
     if (!docData || !docData.url) {
       return (
@@ -101,29 +122,46 @@ export default function DocumentsTab({ driver, onApproveDoc, onRejectDoc }: any)
           )}
         </div>
 
-        <div className="p-4 border-t border-slate-200 bg-white flex flex-col gap-2">
-           <div className="flex gap-2">
-             <a href={docData.url} target="_blank" rel="noreferrer" className="flex-1 py-2 bg-slate-100 text-slate-700 text-center font-semibold text-sm rounded-lg hover:bg-slate-200 transition">
-               View Full
-             </a>
-             <a href={docData.url} download target="_blank" rel="noreferrer" className="flex-1 py-2 bg-slate-100 text-slate-700 text-center font-semibold text-sm rounded-lg hover:bg-slate-200 transition">
-               Download
-             </a>
-           </div>
-           
-           <div className="flex gap-2 mt-2">
-             {status !== 'approved' && (
-               <button onClick={() => onApproveDoc(doc.key)} className="flex-1 py-2 bg-emerald-50 text-emerald-700 text-center font-semibold text-sm rounded-lg hover:bg-emerald-100 border border-emerald-200 transition">
-                 Approve
-               </button>
-             )}
-             {status !== 'rejected' && (
-               <button onClick={() => onRejectDoc(doc.key)} className="flex-1 py-2 bg-red-50 text-red-700 text-center font-semibold text-sm rounded-lg hover:bg-red-100 border border-red-200 transition">
-                 Reject
-               </button>
-             )}
-           </div>
+        <div className="p-4 border-t border-slate-100 flex gap-2">
+           <DocumentActionButtons
+             status={status}
+             onView={() => window.open(docData.url, '_blank')}
+             onApprove={() => onApproveDoc(doc.key, 'approved')}
+             onReject={() => onRejectDoc(doc.key, 'rejected')}
+           />
         </div>
+
+        {/* Version History Section */}
+        {docHistory.length > 0 && (
+          <div className="p-4 border-t border-slate-200 bg-slate-50">
+            <h4 className="text-xs font-bold text-slate-500 uppercase flex items-center gap-2 mb-3">
+              <History size={14} /> Version History
+            </h4>
+            <div className="space-y-3 max-h-40 overflow-y-auto pr-1">
+              {docHistory.map((h: any, i: number) => (
+                <div key={i} className="bg-white p-3 rounded-lg border border-slate-200 shadow-sm text-xs relative pl-8">
+                  <div className="absolute left-3 top-3 w-2 h-2 rounded-full bg-blue-500"></div>
+                  <div className="absolute left-4 top-5 w-px h-[calc(100%+12px)] bg-slate-200 -z-0"></div>
+                  
+                  <div className="flex justify-between items-start z-10 relative">
+                    <span className="font-semibold text-slate-700">
+                      Status changed to <span className={h.newStatus === 'approved' ? 'text-emerald-600' : h.newStatus === 'rejected' ? 'text-red-600' : 'text-slate-600'}>{h.newStatus}</span>
+                    </span>
+                    <span className="text-slate-400 font-mono text-[10px]">{new Date(h.changedAt).toLocaleDateString()}</span>
+                  </div>
+                  {h.newReason && (
+                    <div className="mt-1 text-red-600 font-medium">Reason: {h.newReason}</div>
+                  )}
+                  {h.previousUrl && (
+                    <a href={h.previousUrl} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline mt-1 inline-block">
+                      View previous image
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     );
   };

@@ -4,7 +4,9 @@ interface AuditLogEntry {
   action: string;
   module: string;
   performedBy: string; // admin user ID
+  adminName?: string; // admin user name
   targetId?: string; // the ID of the user/entity being modified
+  ipAddress?: string; // IP address from request
   details?: any;
 }
 

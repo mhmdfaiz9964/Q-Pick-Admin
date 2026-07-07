@@ -1,6 +1,7 @@
 import React from 'react';
 import { MapPin, IdCard, CheckCircle, XCircle, Clock, Image as ImageIcon } from 'lucide-react';
 import Image from 'next/image';
+import DocumentActionButtons from './DocumentActionButtons';
 
 export default function AddressNicTab({ driver, onApproveDoc, onRejectDoc }: any) {
   const getValue = (paths: any[]) => paths.find(v => v !== undefined && v !== null && v !== '') || '';
@@ -22,8 +23,14 @@ export default function AddressNicTab({ driver, onApproveDoc, onRejectDoc }: any
   ]);
 
   // KYC Details
-  const nicFront = driver.kycDetails?.nicFront || { url: driver.nicFront || driver.nicFrontUrl };
-  const nicBack = driver.kycDetails?.nicBack || { url: driver.nicBack || driver.nicBackUrl };
+  const nicFront = {
+    ...(driver.kycDetails?.nicFront || {}),
+    url: driver.kycDetails?.nicFront?.url || driver.kycDetails?.nicFront?.imageUrl || driver.nicFront || driver.nicFrontUrl
+  };
+  const nicBack = {
+    ...(driver.kycDetails?.nicBack || {}),
+    url: driver.kycDetails?.nicBack?.url || driver.kycDetails?.nicBack?.imageUrl || driver.nicBack || driver.nicBackUrl
+  };
 
   const AddressBox = ({ labelEN, labelSI, value }: any) => (
     <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm mb-6">
@@ -68,21 +75,12 @@ export default function AddressNicTab({ driver, onApproveDoc, onRejectDoc }: any
           )}
         </div>
 
-        <div className="p-4 border-t border-slate-200 bg-white flex gap-2">
-           <a href={docData.url} target="_blank" rel="noreferrer" className="flex-1 py-2 bg-slate-100 text-slate-700 text-center font-semibold text-sm rounded-lg hover:bg-slate-200 transition">
-             View Full
-           </a>
-           {status !== 'approved' && (
-             <button onClick={() => onApproveDoc(docKey)} className="flex-1 py-2 bg-emerald-50 text-emerald-700 text-center font-semibold text-sm rounded-lg hover:bg-emerald-100 border border-emerald-200 transition">
-               Approve
-             </button>
-           )}
-           {status !== 'rejected' && (
-             <button onClick={() => onRejectDoc(docKey)} className="flex-1 py-2 bg-red-50 text-red-700 text-center font-semibold text-sm rounded-lg hover:bg-red-100 border border-red-200 transition">
-               Reject
-             </button>
-           )}
-        </div>
+        <DocumentActionButtons
+           status={status}
+           onView={() => window.open(docData.url, '_blank')}
+           onApprove={() => onApproveDoc(docKey, 'approved')}
+           onReject={() => onRejectDoc(docKey, 'rejected')}
+        />
       </div>
     );
   };
