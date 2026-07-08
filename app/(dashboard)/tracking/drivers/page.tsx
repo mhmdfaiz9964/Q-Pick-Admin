@@ -1,16 +1,10 @@
 import React from 'react';
-import ComingSoon from '@/components/ComingSoon';
+import LiveDriverTracking from '@/components/tracking/LiveDriverTracking';
 
 export default function Page() {
   return (
-    <ComingSoon 
-      title="Driver Tracking"
-      description="Live GPS tracking for online drivers."
-      features={[
-        "Advanced Data Grid",
-        "Export to CSV/Excel",
-        "Real-time Updates"
-      ]}
-    />
+    <div className="h-full w-full relative">
+      <LiveDriverTracking />
+    </div>
   );
 }

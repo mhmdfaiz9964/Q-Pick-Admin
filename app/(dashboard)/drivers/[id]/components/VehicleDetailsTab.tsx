@@ -71,13 +71,50 @@ export default function VehicleDetailsTab({ driver, onApproveDoc, onRejectDoc }:
           {status === 'pending' && <span className="shrink-0 flex items-center gap-1 text-[10px] font-bold text-yellow-700 bg-yellow-100 px-2 py-1 rounded-full"><Clock size={10}/> Pending</span>}
         </div>
         
-        <div className="p-4 flex-1 flex flex-col items-center justify-center bg-slate-100 h-48">
-          <div className="relative w-full h-full rounded-xl overflow-hidden shadow-sm border border-slate-200 bg-white">
-             <img src={docData.url} alt={title} className="w-full h-full object-contain" />
-          </div>
-          {status === 'rejected' && docData.rejectionReason && (
-            <div className="mt-2 w-full bg-red-50 p-2 rounded-lg border border-red-100 text-xs text-red-700">
-              <strong>Reason:</strong> {docData.rejectionReason}
+        <div className="p-4 flex-1 bg-slate-100 flex flex-col gap-4">
+          {docData.oldUrl ? (
+            <div className="flex gap-4 w-full">
+              {/* Previous Rejected Image */}
+              <div className="flex-1">
+                <p className="text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">Previous (Rejected)</p>
+                <div className="relative w-full h-40 rounded-xl overflow-hidden shadow-sm border-2 border-red-200 bg-red-50 opacity-80">
+                  <img src={docData.oldUrl} alt={title + ' old'} className="w-full h-full object-contain" />
+                </div>
+                {docData.lastRejectionReason && (
+                  <p className="text-xs text-red-600 mt-2 bg-red-50 p-2 rounded-lg border border-red-100">
+                    <strong>Reason:</strong> {docData.lastRejectionReason}
+                  </p>
+                )}
+              </div>
+              
+              {/* Current Image */}
+              <div className="flex-1">
+                <p className="text-xs font-bold text-emerald-600 mb-2 uppercase tracking-wider">Current Image</p>
+                <div className="relative w-full h-40 rounded-xl overflow-hidden shadow-sm border-2 border-emerald-200 bg-white">
+                  <img src={docData.url} alt={title} className="w-full h-full object-contain" />
+                </div>
+                {docData.reuploadedAt && (
+                  <p className="text-xs text-blue-600 mt-2 bg-blue-50 p-2 rounded-lg border border-blue-100 font-semibold">
+                    Re-uploaded: {new Date(docData.reuploadedAt).toLocaleString()}
+                  </p>
+                )}
+                {status === 'rejected' && docData.rejectionReason && (
+                  <div className="mt-2 w-full bg-red-50 p-2 rounded-lg border border-red-100 text-xs text-red-700">
+                    <strong>Reason:</strong> {docData.rejectionReason}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="flex-1 flex flex-col items-center justify-center">
+              <div className="relative w-full h-48 rounded-xl overflow-hidden shadow-sm border border-slate-200 bg-white">
+                 <img src={docData.url} alt={title} className="w-full h-full object-contain" />
+              </div>
+              {status === 'rejected' && docData.rejectionReason && (
+                <div className="mt-4 w-full bg-red-50 p-3 rounded-lg border border-red-100 text-sm text-red-700">
+                  <strong>Reason:</strong> {docData.rejectionReason}
+                </div>
+              )}
             </div>
           )}
         </div>

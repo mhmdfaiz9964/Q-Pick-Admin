@@ -30,11 +30,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'User is not a driver' }, { status: 400 });
     }
 
-    const { ready, missing } = validateDriverReadiness(driver);
+    const { ready, missing, hasRejectedDocs } = validateDriverReadiness(driver);
 
-    if (!ready) {
+    if (!ready || hasRejectedDocs) {
       return NextResponse.json({ 
-        error: 'Driver is not ready for approval', 
+        error: 'Driver is not ready for approval or has rejected documents', 
         missingItems: missing 
       }, { status: 400 });
     }

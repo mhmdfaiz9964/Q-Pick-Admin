@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { User, MapPin, Phone, Mail, Car, ShieldAlert, BadgeCheck, CheckCircle, Activity, Star, CreditCard, Copy, Check, Bell, KeyRound, Ban, IdCard, TrendingUp, Shield, FileWarning } from 'lucide-react';
 
-export default function OverviewTab({ driver, trips, onApprove, onReject, onSuspend, onResetPassword, onNotify, onLiveLocation, missingItems = [], isReadyToApprove = false, setActiveTab }: any) {
+export default function OverviewTab({ driver, trips, onApprove, onReject, onSuspend, onDelete, onResetPassword, onNotify, onLiveLocation, missingItems = [], isReadyToApprove = false, setActiveTab }: any) {
   const [copied, setCopied] = useState(false);
 
   const getValue = (paths: any[]) => paths.find(v => v !== undefined && v !== null && v !== '') || 'Not provided';
@@ -108,6 +108,9 @@ export default function OverviewTab({ driver, trips, onApprove, onReject, onSusp
           </button>
           <button onClick={onLiveLocation} className="px-5 py-3 bg-[#2563EB] text-white text-sm font-bold rounded-xl hover:bg-blue-700 hover:-translate-y-0.5 transition-all flex items-center gap-2 shadow-sm">
             <MapPin size={18} /> Live Location
+          </button>
+          <button onClick={onDelete} className="px-5 py-3 bg-red-50 text-red-600 text-sm font-bold rounded-xl hover:bg-red-100 hover:-translate-y-0.5 transition-all border border-red-200 flex items-center gap-2 shadow-sm ml-auto">
+            <Ban size={18} /> Delete Driver
           </button>
         </div>
       </div>

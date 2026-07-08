@@ -46,6 +46,9 @@ export default function DriverDetails() {
   const [showSuspendModal, setShowSuspendModal] = useState(false);
   const [suspendReason, setSuspendReason] = useState('');
 
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+
   // Approval/Rejection Loading State
   const [isUpdatingDoc, setIsUpdatingDoc] = useState(false);
 
@@ -151,6 +154,22 @@ export default function DriverDetails() {
       setSuspendReason('');
     } catch(e) {
       toastError('Error', 'Failed to suspend account');
+    }
+  };
+
+  const handleDelete = async () => {
+    setDeleteLoading(true);
+    try {
+      const { deleteDoc } = await import('firebase/firestore');
+      await deleteDoc(doc(db, 'users', id));
+      success('Deleted', 'Driver has been completely removed.');
+      setShowDeleteModal(false);
+      router.push('/drivers');
+    } catch(e) {
+      console.error(e);
+      toastError('Error', 'Failed to delete driver account');
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -302,7 +321,7 @@ export default function DriverDetails() {
             transition={{ duration: 0.2 }}
             className="h-full"
           >
-            {activeTab === 'Overview' && <OverviewTab driver={driver} trips={driverTrips} onApprove={handleApproveDriver} onReject={() => { setRejectTarget('account'); setShowRejectModal(true); }} onSuspend={() => setShowSuspendModal(true)} missingItems={missingItems} isReadyToApprove={isReadyToApprove} setActiveTab={setActiveTab} />}
+            {activeTab === 'Overview' && <OverviewTab driver={driver} trips={driverTrips} onApprove={handleApproveDriver} onReject={() => { setRejectTarget('account'); setShowRejectModal(true); }} onSuspend={() => setShowSuspendModal(true)} onDelete={() => setShowDeleteModal(true)} missingItems={missingItems} isReadyToApprove={isReadyToApprove} setActiveTab={setActiveTab} />}
             {activeTab === 'Personal Details' && <PersonalDetailsTab driver={driver} />}
             {activeTab === 'Address & NIC' && <AddressNicTab driver={driver} onApproveDoc={openApproveConfirm} onRejectDoc={updateDocumentStatus} />}
             {activeTab === 'Veteran Details' && <VeteranDetailsTab driver={driver} />}
@@ -381,6 +400,41 @@ export default function DriverDetails() {
             <div className="p-4 bg-slate-50 border-t border-slate-100 flex gap-3 justify-end">
               <button onClick={() => setShowSuspendModal(false)} className="px-5 py-2.5 text-slate-600 font-bold hover:bg-slate-200 rounded-xl transition">Cancel</button>
               <button onClick={handleSuspend} className="px-5 py-2.5 bg-orange-600 text-white font-bold rounded-xl hover:bg-orange-700 transition shadow-sm">Suspend Account</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showDeleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl w-full max-w-sm shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            <div className="p-6 border-b border-slate-100 text-center">
+              <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                <AlertCircle size={32} className="text-red-600" />
+              </div>
+              <h3 className="text-xl font-bold text-slate-800">Delete Driver?</h3>
+              <p className="text-slate-500 text-sm mt-2">Are you sure you want to completely remove this driver? This action is permanent and cannot be undone.</p>
+            </div>
+            <div className="p-4 bg-slate-50 flex gap-3 justify-center">
+              <button 
+                onClick={() => !deleteLoading && setShowDeleteModal(false)} 
+                disabled={deleteLoading}
+                className="px-5 py-2.5 flex-1 text-slate-600 font-bold hover:bg-slate-200 rounded-xl transition border border-transparent disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={handleDelete} 
+                disabled={deleteLoading}
+                className="px-5 py-2.5 flex-1 bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 transition shadow-sm disabled:opacity-70 flex justify-center items-center gap-2"
+              >
+                {deleteLoading ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    Deleting...
+                  </>
+                ) : 'Yes, Delete'}
+              </button>
             </div>
           </div>
         </div>

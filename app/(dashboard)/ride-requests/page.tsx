@@ -1,16 +1,10 @@
 import React from 'react';
-import ComingSoon from '@/components/ComingSoon';
+import RideRequestsTable from '@/components/ride-requests/RideRequestsTable';
 
-export default function Page() {
+export default function RideRequestsPage() {
   return (
-    <ComingSoon 
-      title="Ride Requests"
-      description="View all pending and missed ride requests."
-      features={[
-        "Advanced Data Grid",
-        "Export to CSV/Excel",
-        "Real-time Updates"
-      ]}
-    />
+    <div className="h-full bg-[#f8fafc]">
+      <RideRequestsTable />
+    </div>
   );
 }

@@ -22,6 +22,8 @@ export default function DriversList() {
   const [totalItems, setTotalItems] = useState(0);
   const [lastVisibleDocs, setLastVisibleDocs] = useState<any[]>([]); // To track cursors for pagination
   const [resetUser, setResetUser] = useState<any>(null); // For PasswordResetModal
+  const [driverToDelete, setDriverToDelete] = useState<any>(null); // For Delete Modal
+  const [deleteLoading, setDeleteLoading] = useState(false);
   
   const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
 
@@ -180,9 +182,9 @@ export default function DriversList() {
       render: (driver: any) => (
         <div className="flex flex-col gap-1">
           <span className="font-medium text-slate-700">{driver.personalInfo?.phone || driver.personalInfo?.mobile || 'N/A'}</span>
-          {(driver.personalInfo?.whatsapp || driver.whatsapp) && (
+          {(driver.personalInfo?.whatsapp || driver.whatsapp || driver.personalInfo?.whatsappNumber || driver.personalInfo?.whatsappNum || driver.whatsappNumber) && (
             <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 bg-emerald-50 w-max px-1.5 py-0.5 rounded">
-              <MessageCircle size={10} /> {driver.personalInfo?.whatsapp || driver.whatsapp}
+              <MessageCircle size={10} /> {driver.personalInfo?.whatsapp || driver.whatsapp || driver.personalInfo?.whatsappNumber || driver.personalInfo?.whatsappNum || driver.whatsappNumber}
             </span>
           )}
         </div>
@@ -244,7 +246,7 @@ export default function DriversList() {
           <button className="p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 rounded-lg transition-colors" title="Edit">
             <Edit size={18} />
           </button>
-          <button className="p-1.5 text-red-400 hover:bg-red-50 hover:text-red-600 rounded-lg transition-colors" title="Suspend">
+          <button onClick={() => setDriverToDelete(driver)} className="p-1.5 text-red-400 hover:bg-red-50 hover:text-red-600 rounded-lg transition-colors" title="Delete Driver">
             <Trash2 size={18} />
           </button>
         </div>
@@ -301,6 +303,55 @@ export default function DriversList() {
           alert('Password reset successfully! An email has been sent to the driver.');
         }}
       />
+
+      {driverToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl w-full max-w-sm shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            <div className="p-6 border-b border-slate-100 text-center">
+              <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                <ShieldAlert size={32} className="text-red-600" />
+              </div>
+              <h3 className="text-xl font-bold text-slate-800">Delete Driver?</h3>
+              <p className="text-slate-500 text-sm mt-2">Are you sure you want to completely remove <strong>{driverToDelete.personalInfo?.fullName || 'this driver'}</strong>? This action is permanent and cannot be undone.</p>
+            </div>
+            <div className="p-4 bg-slate-50 flex gap-3 justify-center">
+              <button 
+                onClick={() => !deleteLoading && setDriverToDelete(null)} 
+                disabled={deleteLoading}
+                className="px-5 py-2.5 flex-1 text-slate-600 font-bold hover:bg-slate-200 rounded-xl transition border border-transparent disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={async () => {
+                  setDeleteLoading(true);
+                  try {
+                    const { deleteDoc, doc } = await import('firebase/firestore');
+                    await deleteDoc(doc(db, 'users', driverToDelete.id));
+                    success('Deleted', 'Driver has been deleted successfully.');
+                    setDrivers(prev => prev.filter(d => d.id !== driverToDelete.id));
+                    setDriverToDelete(null);
+                  } catch (err: any) {
+                    console.error(err);
+                    error('Error', 'Failed to delete driver.');
+                  } finally {
+                    setDeleteLoading(false);
+                  }
+                }} 
+                disabled={deleteLoading}
+                className="px-5 py-2.5 flex-1 bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 transition shadow-sm disabled:opacity-70 flex justify-center items-center gap-2"
+              >
+                {deleteLoading ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    Deleting...
+                  </>
+                ) : 'Yes, Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
