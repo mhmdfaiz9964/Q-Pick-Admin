@@ -2,9 +2,10 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { db } from '@/lib/firebaseConfig';
+import { db, storage } from '@/lib/firebaseConfig';
 import { collection, addDoc, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { ArrowLeft, Trash2, MapPin, CheckSquare, Calendar, DollarSign, Save, Activity } from 'lucide-react';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { ArrowLeft, Trash2, MapPin, CheckSquare, Calendar, DollarSign, Save, Activity, Upload, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 
 interface ActivityFormProps {
@@ -29,6 +30,49 @@ export default function ActivityForm({ initialData, activityIdParam }: ActivityF
   const [coverImage, setCoverImage] = useState(initialData?.cover_image || initialData?.coverImage || '');
   const [galleryImages, setGalleryImages] = useState<string[]>(initialData?.gallery || initialData?.galleryImages || []);
   const [newGalleryUrl, setNewGalleryUrl] = useState('');
+
+  // Upload States
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [uploadingGallery, setUploadingGallery] = useState(false);
+
+  const handleUploadCoverFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingCover(true);
+    try {
+      const storageRef = ref(storage, `activities/${activityId}/cover_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '')}`);
+      await uploadBytes(storageRef, file);
+      const url = await getDownloadURL(storageRef);
+      setCoverImage(url);
+    } catch (err: any) {
+      console.error(err);
+      alert('Failed to upload cover image: ' + err.message);
+    } finally {
+      setUploadingCover(false);
+    }
+  };
+
+  const handleUploadGalleryFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setUploadingGallery(true);
+    try {
+      const uploadedUrls: string[] = [];
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const storageRef = ref(storage, `activities/${activityId}/gallery_${Date.now()}_${i}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '')}`);
+        await uploadBytes(storageRef, file);
+        const url = await getDownloadURL(storageRef);
+        uploadedUrls.push(url);
+      }
+      setGalleryImages(prev => [...prev, ...uploadedUrls]);
+    } catch (err: any) {
+      console.error(err);
+      alert('Failed to upload gallery images: ' + err.message);
+    } finally {
+      setUploadingGallery(false);
+    }
+  };
 
   // Location
   const [country, setCountry] = useState(initialData?.country || 'Sri Lanka');
@@ -183,10 +227,18 @@ export default function ActivityForm({ initialData, activityIdParam }: ActivityF
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-2">Cover Image URL *</label>
-            <input type="text" required value={coverImage} onChange={e => setCoverImage(e.target.value)} placeholder="https://images.unsplash.com/..." className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm font-mono" />
+            <label className="block text-xs font-bold text-slate-700 mb-2">Cover Image *</label>
+            <div className="flex items-center gap-3">
+              <label className="flex items-center gap-2 px-4 py-2.5 bg-blue-50 text-blue-600 border border-blue-200 rounded-xl text-xs font-bold cursor-pointer hover:bg-blue-100 transition-colors">
+                {uploadingCover ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
+                <span>{uploadingCover ? 'Uploading...' : 'Upload Image File'}</span>
+                <input type="file" accept="image/*" onChange={handleUploadCoverFile} disabled={uploadingCover} className="hidden" />
+              </label>
+              <span className="text-xs text-slate-400">or enter URL:</span>
+            </div>
+            <input type="text" required value={coverImage} onChange={e => setCoverImage(e.target.value)} placeholder="https://images.unsplash.com/..." className="w-full mt-2 px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono" />
             {coverImage ? (
-              <div className="mt-3 w-full h-40 rounded-xl border border-slate-200 overflow-hidden">
+              <div className="mt-3 w-full h-40 rounded-xl border border-slate-200 overflow-hidden relative">
                 <img src={coverImage} alt="Cover" className="w-full h-full object-cover" />
               </div>
             ) : null}
@@ -194,11 +246,18 @@ export default function ActivityForm({ initialData, activityIdParam }: ActivityF
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-2">Gallery Images</label>
-            <div className="flex gap-3 mb-4">
-              <input type="text" value={newGalleryUrl} onChange={e => setNewGalleryUrl(e.target.value)} placeholder="Add photo URL to gallery..." className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono" />
-              <button type="button" onClick={handleAddGalleryImage} className="px-5 py-2.5 bg-slate-800 text-white rounded-xl text-xs font-bold hover:bg-black transition-colors">
-                Add Photo
-              </button>
+            <div className="flex flex-wrap items-center gap-3 mb-4">
+              <label className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-xl text-xs font-bold cursor-pointer hover:bg-blue-700 transition-colors">
+                {uploadingGallery ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
+                <span>{uploadingGallery ? 'Uploading Batch...' : 'Upload Photos (Multiple)'}</span>
+                <input type="file" accept="image/*" multiple onChange={handleUploadGalleryFiles} disabled={uploadingGallery} className="hidden" />
+              </label>
+              <div className="flex-1 flex gap-2 min-w-[200px]">
+                <input type="text" value={newGalleryUrl} onChange={e => setNewGalleryUrl(e.target.value)} placeholder="or image URL..." className="flex-1 px-4 py-2 rounded-xl border border-slate-200 text-sm font-mono" />
+                <button type="button" onClick={handleAddGalleryImage} className="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold hover:bg-black transition-colors">
+                  Add URL
+                </button>
+              </div>
             </div>
             <div className="grid grid-cols-3 gap-2">
               {galleryImages.map((img, idx) => (

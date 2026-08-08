@@ -2,9 +2,10 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { db } from '@/lib/firebaseConfig';
+import { db, storage } from '@/lib/firebaseConfig';
 import { collection, addDoc, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { ArrowLeft, Plus, Trash2, Image as ImageIcon, MapPin, CheckSquare, Hotel, Car, Calendar, DollarSign, Globe, Save } from 'lucide-react';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { ArrowLeft, Plus, Trash2, Image as ImageIcon, MapPin, CheckSquare, Hotel, Car, Calendar, DollarSign, Globe, Save, Upload, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 
 interface DestinationItem {
@@ -85,6 +86,68 @@ export default function TourForm({ initialData, tourIdParam }: TourFormProps) {
   const [metaTitle, setMetaTitle] = useState(initialData?.metaTitle || '');
   const [metaDescription, setMetaDescription] = useState(initialData?.metaDescription || '');
   const [status, setStatus] = useState(initialData?.status || 'Active');
+
+  // File Uploading States
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [uploadingGallery, setUploadingGallery] = useState(false);
+  const [uploadingDestIndex, setUploadingDestIndex] = useState<number | null>(null);
+
+  // File Upload Handlers
+  const handleUploadCoverFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingCover(true);
+    try {
+      const storageRef = ref(storage, `tours/${tourId}/cover_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '')}`);
+      await uploadBytes(storageRef, file);
+      const url = await getDownloadURL(storageRef);
+      setCoverImage(url);
+    } catch (err: any) {
+      console.error(err);
+      alert('Failed to upload cover image: ' + err.message);
+    } finally {
+      setUploadingCover(false);
+    }
+  };
+
+  const handleUploadGalleryFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setUploadingGallery(true);
+    try {
+      const uploadedUrls: string[] = [];
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const storageRef = ref(storage, `tours/${tourId}/gallery_${Date.now()}_${i}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '')}`);
+        await uploadBytes(storageRef, file);
+        const url = await getDownloadURL(storageRef);
+        uploadedUrls.push(url);
+      }
+      setGalleryImages(prev => [...prev, ...uploadedUrls]);
+    } catch (err: any) {
+      console.error(err);
+      alert('Failed to upload gallery images: ' + err.message);
+    } finally {
+      setUploadingGallery(false);
+    }
+  };
+
+  const handleUploadDestFile = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingDestIndex(index);
+    try {
+      const storageRef = ref(storage, `tours/${tourId}/dest_${index}_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '')}`);
+      await uploadBytes(storageRef, file);
+      const url = await getDownloadURL(storageRef);
+      handleUpdateDestination(index, 'image', url);
+    } catch (err: any) {
+      console.error(err);
+      alert('Failed to upload destination image: ' + err.message);
+    } finally {
+      setUploadingDestIndex(null);
+    }
+  };
 
   // Handlers
   const handleAddDestination = () => {
@@ -252,10 +315,18 @@ export default function TourForm({ initialData, tourIdParam }: TourFormProps) {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-2">Cover Image URL *</label>
-            <input type="text" required value={coverImage} onChange={e => setCoverImage(e.target.value)} placeholder="https://images.unsplash.com/..." className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm font-mono" />
+            <label className="block text-xs font-bold text-slate-700 mb-2">Cover Image *</label>
+            <div className="flex items-center gap-3">
+              <label className="flex items-center gap-2 px-4 py-2.5 bg-blue-50 text-blue-600 border border-blue-200 rounded-xl text-xs font-bold cursor-pointer hover:bg-blue-100 transition-colors">
+                {uploadingCover ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
+                <span>{uploadingCover ? 'Uploading...' : 'Upload Image File'}</span>
+                <input type="file" accept="image/*" onChange={handleUploadCoverFile} disabled={uploadingCover} className="hidden" />
+              </label>
+              <span className="text-xs text-slate-400">or enter URL:</span>
+            </div>
+            <input type="text" required value={coverImage} onChange={e => setCoverImage(e.target.value)} placeholder="https://images.unsplash.com/..." className="w-full mt-2 px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono" />
             {coverImage ? (
-              <div className="mt-3 w-full h-40 rounded-xl border border-slate-200 overflow-hidden">
+              <div className="mt-3 w-full h-40 rounded-xl border border-slate-200 overflow-hidden relative">
                 <img src={coverImage} alt="Cover Preview" className="w-full h-full object-cover" />
               </div>
             ) : null}
@@ -270,11 +341,18 @@ export default function TourForm({ initialData, tourIdParam }: TourFormProps) {
         {/* Gallery Images */}
         <div>
           <label className="block text-xs font-bold text-slate-700 mb-2">Gallery Images</label>
-          <div className="flex gap-3 mb-4">
-            <input type="text" value={newGalleryUrl} onChange={e => setNewGalleryUrl(e.target.value)} placeholder="Add image URL to gallery..." className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono" />
-            <button type="button" onClick={handleAddGalleryImage} className="px-5 py-2.5 bg-slate-800 text-white rounded-xl text-xs font-bold hover:bg-black transition-colors">
-              Add Photo
-            </button>
+          <div className="flex flex-wrap items-center gap-3 mb-4">
+            <label className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-xl text-xs font-bold cursor-pointer hover:bg-blue-700 transition-colors">
+              {uploadingGallery ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
+              <span>{uploadingGallery ? 'Uploading Batch...' : 'Upload Photos (Multiple Files)'}</span>
+              <input type="file" accept="image/*" multiple onChange={handleUploadGalleryFiles} disabled={uploadingGallery} className="hidden" />
+            </label>
+            <div className="flex-1 flex gap-2 min-w-[250px]">
+              <input type="text" value={newGalleryUrl} onChange={e => setNewGalleryUrl(e.target.value)} placeholder="or add image URL..." className="flex-1 px-4 py-2 rounded-xl border border-slate-200 text-sm font-mono" />
+              <button type="button" onClick={handleAddGalleryImage} className="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold hover:bg-black transition-colors">
+                Add URL
+              </button>
+            </div>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
             {galleryImages.map((img, idx) => (
@@ -315,9 +393,16 @@ export default function TourForm({ initialData, tourIdParam }: TourFormProps) {
                 <input type="text" placeholder="Destination Name (e.g. Sigiriya Lion Rock Citadel)" value={dest.name} onChange={e => handleUpdateDestination(idx, 'name', e.target.value)} className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold bg-white" />
                 <input type="text" placeholder="City / Area (e.g. Dambulla)" value={dest.city} onChange={e => handleUpdateDestination(idx, 'city', e.target.value)} className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm bg-white" />
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <input type="text" placeholder="Image URL" value={dest.image} onChange={e => handleUpdateDestination(idx, 'image', e.target.value)} className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono bg-white" />
-                <input type="text" placeholder="Brief destination description..." value={dest.description} onChange={e => handleUpdateDestination(idx, 'description', e.target.value)} className="md:col-span-2 px-4 py-2.5 rounded-xl border border-slate-200 text-sm bg-white" />
+              <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <label className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 text-blue-600 border border-blue-200 rounded-lg text-xs font-bold cursor-pointer hover:bg-blue-100 transition-colors">
+                    {uploadingDestIndex === idx ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+                    <span>{uploadingDestIndex === idx ? 'Uploading...' : 'Upload Image'}</span>
+                    <input type="file" accept="image/*" onChange={e => handleUploadDestFile(idx, e)} disabled={uploadingDestIndex === idx} className="hidden" />
+                  </label>
+                  <input type="text" placeholder="or enter Image URL..." value={dest.image} onChange={e => handleUpdateDestination(idx, 'image', e.target.value)} className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono bg-white" />
+                </div>
+                <input type="text" placeholder="Brief destination description..." value={dest.description} onChange={e => handleUpdateDestination(idx, 'description', e.target.value)} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm bg-white" />
               </div>
             </div>
           ))}
