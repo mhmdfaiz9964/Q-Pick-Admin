@@ -30,7 +30,11 @@ import {
   Shield,
   Key,
   Database,
-  ChevronLeft
+  ChevronLeft,
+  Compass,
+  Activity,
+  BookOpen,
+  CalendarCheck
 } from 'lucide-react';
 import { auth } from '@/lib/firebaseConfig';
 import { signOut } from 'firebase/auth';
@@ -41,6 +45,15 @@ const MENU_CATEGORIES = [
     title: 'Dashboard',
     items: [
       { name: 'Overview', icon: LayoutDashboard, path: '/' },
+    ]
+  },
+  {
+    title: 'TRAVEL MANAGEMENT',
+    items: [
+      { name: 'Tours', icon: Compass, path: '/tours' },
+      { name: 'Activities', icon: Activity, path: '/activities' },
+      { name: 'Tour Bookings', icon: BookOpen, path: '/tours/bookings' },
+      { name: 'Activity Bookings', icon: CalendarCheck, path: '/activities/bookings' },
     ]
   },
   {
