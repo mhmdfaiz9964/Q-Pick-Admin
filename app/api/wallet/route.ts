@@ -1,25 +1,7 @@
 import { NextResponse } from 'next/server';
-import * as admin from 'firebase-admin';
+import { adminDb, FieldValue } from '@/lib/firebaseAdmin';
 
-// Initialize Firebase Admin if not already initialized
-if (!admin.apps.length) {
-  try {
-    const privateKey = process.env.FIREBASE_PRIVATE_KEY 
-      ? process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n')
-      : undefined;
-      
-    admin.initializeApp({
-      credential: admin.credential.cert({
-        projectId: process.env.FIREBASE_PROJECT_ID,
-        clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-        privateKey: privateKey,
-      }),
-      databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL
-    });
-  } catch (error) {
-    console.error('Firebase admin initialization error', error);
-  }
-}
+export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
@@ -29,7 +11,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
     }
 
-    const db = admin.firestore();
+    const db = adminDb;
     const parsedAmount = parseFloat(amount);
 
     if (isNaN(parsedAmount)) {
@@ -69,7 +51,7 @@ export async function POST(request: Request) {
 
       transaction.update(userRef, {
         walletBalance: newWalletBalance,
-        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        updatedAt: FieldValue.serverTimestamp()
       });
 
       // Create Wallet Transaction Record
@@ -82,7 +64,7 @@ export async function POST(request: Request) {
         balanceAfter,
         description: description || 'Admin manual adjustment',
         adminId,
-        createdAt: admin.firestore.FieldValue.serverTimestamp()
+        createdAt: FieldValue.serverTimestamp()
       });
 
       // Create System Log
@@ -93,7 +75,7 @@ export async function POST(request: Request) {
         performedBy: adminId,
         targetId: userId,
         details: { type, amount: parsedAmount, balanceBefore, balanceAfter },
-        createdAt: admin.firestore.FieldValue.serverTimestamp()
+        createdAt: FieldValue.serverTimestamp()
       });
     });
 

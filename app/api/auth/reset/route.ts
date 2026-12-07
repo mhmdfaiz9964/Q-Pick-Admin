@@ -1,24 +1,7 @@
 import { NextResponse } from 'next/server';
-import * as admin from 'firebase-admin';
+import { adminDb, adminAuth, FieldValue } from '@/lib/firebaseAdmin';
 
-if (!admin.apps.length) {
-  try {
-    const privateKey = process.env.FIREBASE_PRIVATE_KEY 
-      ? process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n')
-      : undefined;
-      
-    admin.initializeApp({
-      credential: admin.credential.cert({
-        projectId: process.env.FIREBASE_PROJECT_ID,
-        clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-        privateKey: privateKey,
-      }),
-      databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL
-    });
-  } catch (error) {
-    console.error('Firebase admin initialization error', error);
-  }
-}
+export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
@@ -32,7 +15,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Password must be at least 6 characters' }, { status: 400 });
     }
 
-    const db = admin.firestore();
+    const db = adminDb;
 
     // Verify Admin Privileges
     const adminRef = db.collection('users').doc(adminId);
@@ -66,14 +49,14 @@ export async function POST(request: Request) {
     }
 
     // 1. Update Password in Firebase Auth
-    await admin.auth().updateUser(targetUserId, {
+    await adminAuth.updateUser(targetUserId, {
       password: newPassword
     });
 
     // 2. Update Firestore: set forcePasswordChange to true
     await targetRef.update({
       forcePasswordChange: true,
-      passwordUpdatedAt: admin.firestore.FieldValue.serverTimestamp()
+      passwordUpdatedAt: FieldValue.serverTimestamp()
     });
 
     // 3. Create System Log
@@ -85,7 +68,7 @@ export async function POST(request: Request) {
       details: {
         targetRole
       },
-      createdAt: admin.firestore.FieldValue.serverTimestamp()
+      createdAt: FieldValue.serverTimestamp()
     });
 
     // 4. Send Email & Push Notification

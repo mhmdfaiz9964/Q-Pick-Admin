@@ -1,20 +1,57 @@
 "use client";
 
 import React from 'react';
-import { X, MapPin, Navigation, User, Car, Phone, Clock, CreditCard, Receipt } from 'lucide-react';
-import { updateDoc, doc } from 'firebase/firestore';
+import { X, MapPin, User, Car, Phone, Clock, CreditCard } from 'lucide-react';
+import { updateDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebaseConfig';
 
+interface FirestoreTimestampLike {
+  toDate?: () => Date;
+  seconds?: number;
+}
+
+function formatRideDate(createdAt: unknown): string {
+  if (!createdAt) return 'N/A';
+  const ts = createdAt as FirestoreTimestampLike;
+  if (typeof ts.toDate === 'function') return ts.toDate().toLocaleString();
+  if (typeof ts.seconds === 'number') return new Date(ts.seconds * 1000).toLocaleString();
+  if (typeof createdAt === 'string' || typeof createdAt === 'number' || createdAt instanceof Date) {
+    const parsed = new Date(createdAt);
+    return isNaN(parsed.getTime()) ? 'N/A' : parsed.toLocaleString();
+  }
+  return 'N/A';
+}
+
+const CANCELLABLE_STATUSES = ['searching', 'accepted', 'arrived', 'pending', 'searching_driver'];
+
 export default function RideDetailsModal({ ride, onClose, getStatusBadge }: { ride: any, onClose: () => void, getStatusBadge: (status: string) => React.ReactNode }) {
-  
+  const customerName = ride.customerName || ride.customer?.name || 'Unknown';
+  const customerPhone = ride.customerPhone || ride.customer?.mobile || 'No phone provided';
+  const driverName = ride.driverName || ride.driver?.name;
+  const driverPhone = ride.driverPhone || ride.driver?.mobile || 'No phone';
+  const driverVehicle = ride.driverVehicle || ride.driver?.vehicleNo || 'No Vehicle';
+  const driverPhoto = ride.driverProfileUrl || ride.driver?.photoUrl;
+  const pickupAddress = ride.pickupLocation?.address || ride.pickupAddress || 'Unknown Pickup Location';
+  const dropoffAddress = ride.dropoffLocation?.address || ride.dropoffAddress || 'Unknown Dropoff Location';
+  const distanceLabel = ride.distance || (ride.estimatedDistance ? `${ride.estimatedDistance} km` : '0 km');
+  const fareAmount = ride.totalAmount ?? ride.estimatedFare ?? '0.00';
+  const vehicleCategory = ride.vehicleName || ride.vehicleType || ride.rideType || 'Standard';
+
   const handleCancelRide = async () => {
     if (confirm('Are you sure you want to cancel this ride manually?')) {
       try {
-        await updateDoc(doc(db, 'rides', ride.id), {
+        await updateDoc(doc(db, 'trips', ride.id), {
           status: 'cancelled',
           cancelledBy: 'admin',
-          cancelReason: 'Manually cancelled by admin'
+          cancelReason: 'Manually cancelled by admin',
+          cancelledAt: serverTimestamp(),
         });
+        if (ride.driverId) {
+          await updateDoc(doc(db, 'users', ride.driverId), {
+            isAvailable: true,
+            currentTripId: null,
+          });
+        }
         onClose();
       } catch (e) {
         console.error(e);
@@ -35,7 +72,7 @@ export default function RideDetailsModal({ ride, onClose, getStatusBadge }: { ri
               {getStatusBadge(ride.status)}
             </div>
             <p className="text-sm font-medium text-slate-500 mt-1 flex items-center gap-1">
-              <Clock size={14} /> {ride.createdAt ? new Date(ride.createdAt).toLocaleString() : 'N/A'}
+              <Clock size={14} /> {formatRideDate(ride.createdAt)}
             </p>
           </div>
           <button onClick={onClose} className="p-2 rounded-full hover:bg-slate-200 text-slate-400 transition bg-white shadow-sm">
@@ -52,11 +89,11 @@ export default function RideDetailsModal({ ride, onClose, getStatusBadge }: { ri
               <h3 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-2"><User size={14}/> Customer Details</h3>
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 bg-blue-50 rounded-full flex items-center justify-center text-blue-600 font-bold text-lg shrink-0">
-                  {ride.customer?.name ? ride.customer.name.charAt(0).toUpperCase() : 'C'}
+                  {customerName !== 'Unknown' ? customerName.charAt(0).toUpperCase() : 'C'}
                 </div>
                 <div>
-                  <p className="font-bold text-slate-800">{ride.customer?.name || 'Unknown'}</p>
-                  <p className="text-sm text-slate-500 flex items-center gap-1 mt-0.5"><Phone size={12}/> {ride.customer?.mobile || 'No phone provided'}</p>
+                  <p className="font-bold text-slate-800">{customerName}</p>
+                  <p className="text-sm text-slate-500 flex items-center gap-1 mt-0.5"><Phone size={12}/> {customerPhone}</p>
                 </div>
               </div>
             </div>
@@ -64,18 +101,18 @@ export default function RideDetailsModal({ ride, onClose, getStatusBadge }: { ri
             {/* DRIVER INFO */}
             <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
               <h3 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-2"><Car size={14}/> Assigned Driver</h3>
-              {ride.driver ? (
+              {driverName || ride.driverId ? (
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 bg-emerald-50 rounded-full flex items-center justify-center text-emerald-600 font-bold text-lg shrink-0 overflow-hidden">
-                    {ride.driver?.photoUrl ? (
-                      <img src={ride.driver.photoUrl} alt="Driver" className="w-full h-full object-cover" />
+                    {driverPhoto ? (
+                      <img src={driverPhoto} alt="Driver" className="w-full h-full object-cover" />
                     ) : 'D'}
                   </div>
                   <div>
-                    <p className="font-bold text-slate-800">{ride.driver?.name || 'Unknown'}</p>
+                    <p className="font-bold text-slate-800">{driverName || 'Assigned Driver'}</p>
                     <div className="flex items-center gap-2 mt-0.5">
-                      <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">{ride.driver?.vehicleNo || 'No Vehicle'}</span>
-                      <p className="text-sm text-slate-500 flex items-center gap-1"><Phone size={12}/> {ride.driver?.mobile || 'No phone'}</p>
+                      <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">{driverVehicle}</span>
+                      <p className="text-sm text-slate-500 flex items-center gap-1"><Phone size={12}/> {driverPhone}</p>
                     </div>
                   </div>
                 </div>
@@ -98,24 +135,24 @@ export default function RideDetailsModal({ ride, onClose, getStatusBadge }: { ri
               <div className="relative">
                 <div className="absolute -left-6 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white shadow-sm ring-2 ring-emerald-500/20"></div>
                 <p className="text-xs font-bold text-slate-400 mb-1">PICKUP</p>
-                <p className="text-sm font-semibold text-slate-800">{ride.pickupAddress || 'Unknown Pickup Location'}</p>
+                <p className="text-sm font-semibold text-slate-800">{pickupAddress}</p>
               </div>
               
               <div className="relative">
                 <div className="absolute -left-6 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-red-500 border-2 border-white shadow-sm ring-2 ring-red-500/20"></div>
                 <p className="text-xs font-bold text-slate-400 mb-1">DROPOFF</p>
-                <p className="text-sm font-semibold text-slate-800">{ride.dropoffAddress || 'Unknown Dropoff Location'}</p>
+                <p className="text-sm font-semibold text-slate-800">{dropoffAddress}</p>
               </div>
             </div>
             
             <div className="mt-6 pt-4 border-t border-slate-100 grid grid-cols-2 gap-4">
               <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
                 <p className="text-xs font-semibold text-slate-500 mb-1">Estimated Distance</p>
-                <p className="text-lg font-black text-slate-800">{ride.estimatedDistance || '0'} <span className="text-xs font-bold">km</span></p>
+                <p className="text-lg font-black text-slate-800">{distanceLabel}</p>
               </div>
               <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
                 <p className="text-xs font-semibold text-slate-500 mb-1">Vehicle Category</p>
-                <p className="text-lg font-black text-slate-800 capitalize">{ride.rideType || 'Standard'}</p>
+                <p className="text-lg font-black text-slate-800 capitalize">{vehicleCategory}</p>
               </div>
             </div>
           </div>
@@ -132,7 +169,7 @@ export default function RideDetailsModal({ ride, onClose, getStatusBadge }: { ri
                 </div>
                 <div className="text-right">
                   <p className="text-xs font-semibold text-slate-500 mb-1">Estimated Fare</p>
-                  <p className="text-2xl font-black text-slate-800">LKR {ride.estimatedFare || '0.00'}</p>
+                  <p className="text-2xl font-black text-slate-800">LKR {fareAmount}</p>
                 </div>
              </div>
           </div>
@@ -152,7 +189,7 @@ export default function RideDetailsModal({ ride, onClose, getStatusBadge }: { ri
           <button onClick={onClose} className="px-5 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition">
             Close
           </button>
-          {['pending', 'searching_driver'].includes(ride.status?.toLowerCase()) && (
+          {CANCELLABLE_STATUSES.includes(ride.status?.toLowerCase()) && (
             <button 
               onClick={handleCancelRide}
               className="px-5 py-2.5 rounded-xl font-bold text-white bg-red-500 hover:bg-red-600 shadow-md shadow-red-500/20 transition flex items-center gap-2"

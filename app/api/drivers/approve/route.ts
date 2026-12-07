@@ -3,6 +3,8 @@ import { adminDb } from '@/lib/firebaseAdmin';
 import { validateDriverReadiness } from '@/lib/driverValidation';
 import { createAuditLog } from '@/lib/auditLogger';
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(request: Request) {
   try {
     const { driverId, adminId, adminName } = await request.json();

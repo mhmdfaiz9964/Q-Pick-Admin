@@ -48,34 +48,52 @@ export default function LiveDriverTracking() {
   // Fetch Drivers
   useEffect(() => {
     const q = query(collection(db, 'users'), where('role', '==', 'driver'));
-    const unsub = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setDrivers(data);
-    });
+    const unsub = onSnapshot(
+      q,
+      (snapshot) => {
+        const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        setDrivers(data);
+      },
+      (err) => {
+        console.error('Failed to listen to drivers:', err);
+      }
+    );
     return () => unsub();
   }, []);
 
-  // Fetch Rides (for Heatmap)
+  // Fetch Trips (for Heatmap & Live Stats)
   useEffect(() => {
-    const q = query(collection(db, 'rides')); // In production, limit to recent/active rides
-    const unsub = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setRides(data);
-    });
+    const q = query(collection(db, 'trips'));
+    const unsub = onSnapshot(
+      q,
+      (snapshot) => {
+        const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        setRides(data);
+      },
+      (err) => {
+        console.error('Failed to listen to trips:', err);
+      }
+    );
     return () => unsub();
   }, []);
 
   // Fetch Service Zones
   useEffect(() => {
     const q = collection(db, 'service_zones');
-    const unsub = onSnapshot(q, (snapshot) => {
-      let data: any[] = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      if (data.length === 0) {
-        // Fallback to Colombo
-        data = [{ id: 'fallback', name: 'Colombo Central (Sample)', coordinates: COLOMBO_ZONE, color: '#2563EB', enabled: true }];
+    const unsub = onSnapshot(
+      q,
+      (snapshot) => {
+        let data: any[] = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        if (data.length === 0) {
+          // Fallback to Colombo
+          data = [{ id: 'fallback', name: 'Colombo Central (Sample)', coordinates: COLOMBO_ZONE, color: '#2563EB', enabled: true }];
+        }
+        setServiceZones(data);
+      },
+      (err) => {
+        console.error('Failed to listen to service zones:', err);
       }
-      setServiceZones(data);
-    });
+    );
     return () => unsub();
   }, []);
 
@@ -128,12 +146,18 @@ export default function LiveDriverTracking() {
     const busy = drivers.filter(d => d.currentTripId).length;
     const offline = drivers.filter(d => !d.isOnline && !d.currentTripId).length;
 
-    const activeTrips = rides.filter(r => ['driver_assigned', 'arrived', 'trip_started'].includes(r.status?.toLowerCase())).length;
-    const pending = rides.filter(r => ['pending', 'searching_driver'].includes(r.status?.toLowerCase())).length;
+    const activeTrips = rides.filter(r => ['accepted', 'arrived', 'started', 'driver_assigned', 'trip_started'].includes(r.status?.toLowerCase())).length;
+    const pending = rides.filter(r => ['searching', 'pending', 'searching_driver'].includes(r.status?.toLowerCase())).length;
 
     const today = new Date().toISOString().split('T')[0];
-    const todayCompleted = rides.filter(r => r.status?.toLowerCase() === 'completed' && r.createdAt?.startsWith(today));
-    const revenue = todayCompleted.reduce((sum, r) => sum + (parseFloat(r.estimatedFare) || 0), 0);
+    const todayCompleted = rides.filter(r => {
+      if (r.status?.toLowerCase() !== 'completed') return false;
+      if (typeof r.createdAt === 'string') return r.createdAt.startsWith(today);
+      if (typeof r.createdAt?.toDate === 'function') return r.createdAt.toDate().toISOString().startsWith(today);
+      if (typeof r.createdAt?.seconds === 'number') return new Date(r.createdAt.seconds * 1000).toISOString().startsWith(today);
+      return false;
+    });
+    const revenue = todayCompleted.reduce((sum, r) => sum + (parseFloat(r.totalAmount ?? r.estimatedFare) || 0), 0);
 
     return { online, busy, offline, activeTrips, pending, completed: todayCompleted.length, revenue };
   }, [drivers, rides]);

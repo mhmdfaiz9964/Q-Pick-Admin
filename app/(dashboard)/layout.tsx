@@ -25,7 +25,7 @@ export default function DashboardLayout({
         // Production Check: Verify if the user actually has admin privileges in Firestore
         try {
           const userDoc = await getDoc(doc(db, 'users', user.uid));
-          if (userDoc.exists() && userDoc.data().role === 'admin') {
+          if (userDoc.exists() && ['admin', 'super_admin'].includes(userDoc.data().role)) {
             setAuthorized(true);
             setLoading(false);
           } else {
